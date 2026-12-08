@@ -197,7 +197,8 @@ export class OnboardingComponent implements OnInit {
   }
 
   goBackToAdmin(): void {
-    this.router.navigate(['/restaurantsAdmin']);
+    const id = this.restaurantId();
+    this.router.navigate(id ? ['/restaurantsAdmin', id] : ['/restaurantsAdmin']);
   }
 }
 

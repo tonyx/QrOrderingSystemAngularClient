@@ -2,7 +2,9 @@
   <div class="container mt-4">
     @if (errorMessage()) {
       <div class="alert alert-danger">{{ errorMessage() }}</div>
-      <a routerLink="/restaurantsAdmin" class="btn btn-secondary">Back to Restaurants</a>
+      <a [routerLink]="restaurantId() ? ['/restaurantsAdmin', restaurantId()] : ['/restaurantsAdmin']" class="btn btn-secondary">
+        {{ 'RestDash_BackToDashboard' | loc }}
+      </a>
     } @else if (isLoading() && !restaurant()) {
       <p><em>Loading...</em></p>
     } @else if (restaurant()) {

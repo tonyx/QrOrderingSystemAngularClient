@@ -2,8 +2,8 @@
   <div class="container my-4">
     <div class="d-flex align-items-center justify-content-between mb-4">
       <div>
-        <a routerLink="/restaurantsAdmin" class="btn btn-outline-secondary btn-sm mb-2">
-          <i class="bi bi-arrow-left me-1"></i> {{ 'ManageSub_BackToRestaurants' | loc }}
+        <a [routerLink]="restaurantId() ? ['/restaurantsAdmin', restaurantId()] : ['/restaurantsAdmin']" class="btn btn-outline-secondary btn-sm mb-2">
+          <i class="bi bi-arrow-left me-1"></i> {{ 'RestDash_BackToDashboard' | loc }}
         </a>
         <h2 class="h3 fw-bold mb-0">
           {{ 'ManageSub_HeaderTitle' | loc }}

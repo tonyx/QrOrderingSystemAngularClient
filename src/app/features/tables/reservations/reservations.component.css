@@ -1,0 +1,12 @@
+.reservation-row-past {
+  background-color: rgba(220, 53, 69, 0.08);
+  border-left: 4px solid #dc3545;
+}
+
+.reservation-row-past:hover {
+  background-color: rgba(220, 53, 69, 0.14) !important;
+}
+
+.reservation-row-past td:first-child {
+  color: #842029;
+}

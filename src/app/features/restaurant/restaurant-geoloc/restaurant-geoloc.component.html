@@ -7,9 +7,9 @@
     </div>
   } @else {
     <div class="premium-container">
-      <a routerLink="/restaurantsAdmin" class="back-btn">
+      <a [routerLink]="restaurantId() ? ['/restaurantsAdmin', restaurantId()] : ['/restaurantsAdmin']" class="back-btn">
         <i class="bi bi-arrow-left me-1"></i>
-        {{ 'RestaurantGeoLoc_BackToRestaurants' | loc }}
+        {{ 'RestDash_BackToDashboard' | loc }}
       </a>
 
       @if (!restaurant()) {
@@ -157,7 +157,7 @@
             </div>
 
             <div class="d-flex gap-2">
-              <a routerLink="/restaurantsAdmin" class="btn btn-light px-4 py-2 rounded-pill">
+              <a [routerLink]="restaurantId() ? ['/restaurantsAdmin', restaurantId()] : ['/restaurantsAdmin']" class="btn btn-light px-4 py-2 rounded-pill">
                 {{ 'RestsAdmin_BtnCancel' | loc }}
               </a>
               <button

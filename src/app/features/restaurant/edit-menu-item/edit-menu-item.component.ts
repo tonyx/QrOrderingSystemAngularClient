@@ -199,6 +199,6 @@ export class EditMenuItemComponent implements OnInit {
   }
 
   navigateBack(): void {
-    this.router.navigate(['/restaurantsAdmin', this.restaurantId()]);
+    this.router.navigate(['/restaurantsAdmin', this.restaurantId(), 'menu']);
   }
 }

@@ -101,6 +101,34 @@
   color: #181c20;
 }
 
+.restaurant-picker-card {
+  transition: transform var(--duration-fast, 180ms) var(--ease-fluid, cubic-bezier(0.22, 1, 0.36, 1)),
+              border-color var(--duration-fast, 180ms) ease,
+              box-shadow var(--duration-fast, 180ms) ease;
+  border: 1px solid var(--outline-variant, #c3c8c1) !important;
+  cursor: pointer;
+}
+
+.restaurant-picker-card:hover,
+.restaurant-picker-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--primary, #4c6152) !important;
+  box-shadow: 0 10px 24px -10px rgba(76, 97, 82, 0.25) !important;
+  outline: none;
+}
+
+.restaurant-picker-card:active {
+  transform: scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .restaurant-picker-card:hover,
+  .restaurant-picker-card:focus-visible,
+  .restaurant-picker-card:active {
+    transform: none !important;
+  }
+}
+
 @media (max-width: 768px) {
   .page-layout {
     flex-direction: column;

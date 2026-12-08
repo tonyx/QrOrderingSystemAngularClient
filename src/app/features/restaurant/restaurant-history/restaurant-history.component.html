@@ -2,8 +2,8 @@
   <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h3>{{ 'RestaurantHistory_HeaderTitle' | loc }}</h3>
-      <a routerLink="/restaurantsAdmin" class="btn btn-outline-secondary">
-        <i class="bi bi-arrow-left"></i> {{ 'RestaurantHistory_BackToRestaurants' | loc }}
+      <a [routerLink]="restaurantId() ? ['/restaurantsAdmin', restaurantId()] : ['/restaurantsAdmin']" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> {{ 'RestDash_BackToDashboard' | loc }}
       </a>
     </div>
 

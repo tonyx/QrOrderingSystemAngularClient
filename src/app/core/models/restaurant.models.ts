@@ -206,6 +206,14 @@ export interface TableSessionModel {
   } | null;
 }
 
+export type ReservationOverlap = 'yes' | 'no' | 'undetermined';
+
+export interface ReservationModel {
+  name: string;
+  dateFrom: string; // Preserve exact ISO string from API for F# structural equality on DELETE
+  dateTo?: string | null;
+}
+
 export interface TableModel {
   tableNumber: number;
   tableId: string;
@@ -215,6 +223,7 @@ export interface TableModel {
   overwriteSelfOrderingConfig?: SelfOrderingConfig | null;
   hasActiveOrders: boolean;
   sessions: TableSessionModel[];
+  reservations: ReservationModel[];
 }
 
 export interface SettlePayAtCounterItemSelectionDto {

@@ -3,7 +3,7 @@
   <!-- Top Navigation (hidden during print) -->
   <div class="d-flex align-items-center justify-content-between mb-4 no-print">
     <div class="d-flex align-items-center">
-      <a routerLink="/restaurantsAdmin" class="btn btn-outline-secondary me-3">
+      <a [routerLink]="restaurantId() ? ['/restaurantsAdmin', restaurantId()] : ['/restaurantsAdmin']" class="btn btn-outline-secondary me-3">
         <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
       </a>
       <div>

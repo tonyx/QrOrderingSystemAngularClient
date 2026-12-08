@@ -18,6 +18,7 @@ import {
   SasResponse,
   TableModel,
   TableSessionModel,
+  ReservationModel,
   OrderItemModel,
   AggregatedOrderItem,
   SettlePayAtCounterItemSelectionDto,
@@ -594,8 +595,62 @@ export class RestaurantService {
       overWriteSelfOrderingConfig: undefined,
       skipSeatFee: false,
       seatingFeePaidSessions: [],
+      reservations: [],
     };
     return this.restaurantOrderingApi.postApiRestaurantIdTableAdd(restaurantId, payload as any);
+  }
+
+  // --- Table Reservations API ---
+  addReservation(
+    restaurantId: string,
+    tableNum: number,
+    tableId: string,
+    reservation: ReservationModel
+  ): Observable<void> {
+    const url = `${this.baseUrl}/api/v1/restaurants/${restaurantId}/tables/${tableNum}/${tableId}/reservations`;
+    const body = {
+      Name: reservation.name,
+      DateFrom: reservation.dateFrom,
+      DateTo: reservation.dateTo ?? null,
+    };
+    return this.http.post<void>(url, body);
+  }
+
+  unsafeAddReservation(
+    restaurantId: string,
+    tableNum: number,
+    tableId: string,
+    reservation: ReservationModel
+  ): Observable<void> {
+    const url = `${this.baseUrl}/api/v1/restaurants/${restaurantId}/tables/${tableNum}/${tableId}/reservations/unsafe`;
+    const body = {
+      Name: reservation.name,
+      DateFrom: reservation.dateFrom,
+      DateTo: reservation.dateTo ?? null,
+    };
+    return this.http.post<void>(url, body);
+  }
+
+  removeReservation(
+    restaurantId: string,
+    tableNum: number,
+    tableId: string,
+    reservation: ReservationModel
+  ): Observable<void> {
+    const url = `${this.baseUrl}/api/v1/restaurants/${restaurantId}/tables/${tableNum}/${tableId}/reservations`;
+    const body = {
+      Name: reservation.name,
+      DateFrom: reservation.dateFrom,
+      DateTo: reservation.dateTo ?? null,
+    };
+    return this.http.delete<void>(url, { body });
+  }
+
+  cleanUpOldReservations(restaurantId: string, beforeIsoDate: string): Observable<void> {
+    const url = `${this.baseUrl}/api/v1/restaurants/${restaurantId}/tables/reservations/cleanup`;
+    return this.http.post<void>(url, JSON.stringify(beforeIsoDate), {
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   removeTopTable(restaurantId: string): Observable<void> {
@@ -2424,6 +2479,31 @@ export class RestaurantService {
 
       const hasActiveOrders = sessions.some((s) => s.items.length > 0 && s.items.some((i) => !i.isDone));
 
+      const reservations: ReservationModel[] = [];
+      const rawReservations = t?.reservations ?? t?.Reservations;
+      if (Array.isArray(rawReservations)) {
+        rawReservations.forEach((r: any) => {
+          const name = String(r?.name ?? r?.Name ?? '');
+          const dateFrom = String(r?.dateFrom ?? r?.DateFrom ?? '');
+          const rawDateTo = r?.dateTo ?? r?.DateTo ?? null;
+          let dateTo: string | null = null;
+          if (typeof rawDateTo === 'string') {
+            dateTo = rawDateTo || null;
+          } else if (rawDateTo && typeof rawDateTo === 'object') {
+            const unwrapped =
+              rawDateTo.value ??
+              rawDateTo.Value ??
+              rawDateTo.fields?.[0] ??
+              rawDateTo.Fields?.[0] ??
+              null;
+            dateTo = typeof unwrapped === 'string' && unwrapped ? unwrapped : null;
+          }
+          if (dateFrom) {
+            reservations.push({ name, dateFrom, dateTo });
+          }
+        });
+      }
+
       return {
         tableNumber: keyNum,
         tableId,
@@ -2433,6 +2513,7 @@ export class RestaurantService {
         overwriteSelfOrderingConfig,
         hasActiveOrders,
         sessions,
+        reservations,
       };
     };
 

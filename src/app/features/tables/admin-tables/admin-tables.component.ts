@@ -1,10 +1,24 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LocPipe } from '../../../core/pipes/loc.pipe';
+import { LocalizationService } from '../../../core/services/localization.service';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { RestaurantService } from '../../../core/services/restaurant.service';
-import { RestaurantItem, TableModel } from '../../../core/models/restaurant.models';
+import {
+  ReservationModel,
+  ReservationOverlap,
+  RestaurantItem,
+  TableModel,
+} from '../../../core/models/restaurant.models';
+import {
+  countFutureReservations,
+  evaluateReservationPairOverlap,
+  evaluateTableOverlap,
+  formatDisplayDateTime,
+  isPastReservation,
+  localDateTimeInputToUtcIso,
+} from '../../../core/utils/reservation.utils';
 import { MainLayoutComponent } from '../../../shared/components/main-layout/main-layout.component';
 
 @Component({
@@ -17,6 +31,7 @@ import { MainLayoutComponent } from '../../../shared/components/main-layout/main
 export class AdminTablesComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly restaurantService = inject(RestaurantService);
+  private readonly loc = inject(LocalizationService);
 
   restaurantId = signal<string>('');
   restaurant = signal<RestaurantItem | null>(null);
@@ -42,6 +57,61 @@ export class AdminTablesComponent implements OnInit {
 
   // Regeneration Confirmation
   tableNumberToRegenerate = signal<number | null>(null);
+
+  // Reservation Modal State
+  reservationModalTableNumber = signal<number | null>(null);
+  newReservationName = signal<string>('');
+  newReservationDateFrom = signal<string>('');
+  newReservationDateTo = signal<string>('');
+  reservationErrorMessage = signal<string | null>(null);
+  reservationSuccessMessage = signal<string | null>(null);
+  isSubmittingReservation = signal<boolean>(false);
+
+  modalTable = computed<TableModel | null>(() => {
+    const num = this.reservationModalTableNumber();
+    const rest = this.restaurant();
+    if (num === null || !rest?.parsedTables) return null;
+    return rest.parsedTables.find((t) => t.tableNumber === num) ?? null;
+  });
+
+  existingModalReservations = computed<ReservationModel[]>(() => {
+    const table = this.modalTable();
+    if (!table?.reservations) return [];
+    return table.reservations
+      .slice()
+      .sort((a, b) => Date.parse(a.dateFrom) - Date.parse(b.dateFrom));
+  });
+
+  isReservationNameEmpty = computed<boolean>(() => !this.newReservationName().trim());
+
+  hasReservationDateFrom = computed<boolean>(() => Boolean(this.newReservationDateFrom()));
+
+  isReservationDateRangeInvalid = computed<boolean>(() => {
+    const from = this.newReservationDateFrom();
+    const to = this.newReservationDateTo();
+    if (!from || !to) return false;
+    return Date.parse(to) <= Date.parse(from);
+  });
+
+  candidateReservation = computed<ReservationModel | null>(() => {
+    const from = this.newReservationDateFrom();
+    if (!from) return null;
+    const to = this.newReservationDateTo();
+    return {
+      name: this.newReservationName().trim(),
+      dateFrom: localDateTimeInputToUtcIso(from),
+      dateTo: to ? localDateTimeInputToUtcIso(to) : null,
+    };
+  });
+
+  modalOverlapState = computed<ReservationOverlap>(() => {
+    const table = this.modalTable();
+    const candidate = this.candidateReservation();
+    if (!table || !candidate || this.isReservationDateRangeInvalid()) {
+      return 'no';
+    }
+    return evaluateTableOverlap(table.reservations ?? [], candidate);
+  });
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('restaurantId');
@@ -237,6 +307,104 @@ export class AdminTablesComponent implements OnInit {
 
   getTableWaiterOrderUrl(tableNumber: number, tableId: string): string {
     return `/waiter-order?RestaurantId=${this.restaurantId()}&TableNumber=${tableNumber}&TableId=${tableId}`;
+  }
+
+  getFutureReservationsCount(table: TableModel): number {
+    return countFutureReservations(table);
+  }
+
+  openReservationModal(tableNumber: number): void {
+    this.reservationModalTableNumber.set(tableNumber);
+    this.newReservationName.set('');
+    this.newReservationDateFrom.set('');
+    this.newReservationDateTo.set('');
+    this.reservationErrorMessage.set(null);
+    this.reservationSuccessMessage.set(null);
+  }
+
+  closeReservationModal(): void {
+    this.reservationModalTableNumber.set(null);
+    this.reservationErrorMessage.set(null);
+    this.reservationSuccessMessage.set(null);
+  }
+
+  clearReservationDateTo(): void {
+    this.newReservationDateTo.set('');
+  }
+
+  getExistingReservationOverlap(existing: ReservationModel): ReservationOverlap {
+    const candidate = this.candidateReservation();
+    if (!candidate || this.isReservationDateRangeInvalid()) {
+      return 'no';
+    }
+    return evaluateReservationPairOverlap(existing, candidate);
+  }
+
+  isPastRes(reservation: ReservationModel): boolean {
+    return isPastReservation(reservation);
+  }
+
+  formatResDateTime(iso: string): string {
+    return formatDisplayDateTime(iso);
+  }
+
+  submitReservation(useUnsafe: boolean): void {
+    this.reservationErrorMessage.set(null);
+    this.reservationSuccessMessage.set(null);
+
+    const rest = this.restaurant();
+    const tableNum = this.reservationModalTableNumber();
+    const table = this.modalTable();
+    if (!rest || tableNum === null || !table) return;
+
+    if (this.isReservationNameEmpty()) {
+      this.reservationErrorMessage.set(this.loc.translate('AdminTables_ResNameRequired'));
+      return;
+    }
+
+    if (!this.hasReservationDateFrom()) return;
+
+    if (this.isReservationDateRangeInvalid()) {
+      this.reservationErrorMessage.set(this.loc.translate('AdminTables_ResEndBeforeStart'));
+      return;
+    }
+
+    const candidate = this.candidateReservation();
+    if (!candidate) return;
+
+    const overlap = evaluateTableOverlap(table.reservations ?? [], candidate);
+    if (overlap === 'yes') {
+      this.reservationErrorMessage.set(this.loc.translate('AdminTables_ResOverlapBlocked'));
+      return;
+    }
+    if (overlap === 'undetermined' && !useUnsafe) {
+      this.reservationErrorMessage.set(this.loc.translate('AdminTables_ResOverlapUndetermined'));
+      return;
+    }
+
+    this.isSubmittingReservation.set(true);
+    const call$ = useUnsafe
+      ? this.restaurantService.unsafeAddReservation(rest.restaurantId, tableNum, table.tableId, candidate)
+      : this.restaurantService.addReservation(rest.restaurantId, tableNum, table.tableId, candidate);
+
+    call$.subscribe({
+      next: () => {
+        this.isSubmittingReservation.set(false);
+        this.reservationSuccessMessage.set(this.loc.translate('AdminTables_ResAddedSuccess'));
+        this.newReservationName.set('');
+        this.newReservationDateFrom.set('');
+        this.newReservationDateTo.set('');
+        this.loadRestaurant(rest.restaurantId, true);
+      },
+      error: (err) => {
+        this.isSubmittingReservation.set(false);
+        const msg =
+          typeof err?.error === 'string'
+            ? err.error
+            : err?.error?.message || err?.message || 'Failed to add reservation.';
+        this.reservationErrorMessage.set(msg);
+      },
+    });
   }
 }
 

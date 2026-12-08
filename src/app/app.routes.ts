@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { LoginComponent } from './features/auth/login/login.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { RestaurantDashboardComponent } from './features/dashboard/restaurant-dashboard/restaurant-dashboard.component';
 import { OnboardingComponent } from './features/restaurant/onboarding/onboarding.component';
 import { ManageRestaurantSubscriptionComponent } from './features/settlement/manage-restaurant-subscription/manage-restaurant-subscription.component';
 import { PublicMenuComponent } from './features/menu/public-menu/public-menu.component';
@@ -9,6 +10,7 @@ import { RestaurantAdminComponent } from './features/restaurant/restaurant-admin
 import { AdminTablesComponent } from './features/tables/admin-tables/admin-tables.component';
 import { TableDetailComponent } from './features/tables/table-detail/table-detail.component';
 import { ShowQrsComponent } from './features/tables/show-qrs/show-qrs.component';
+import { ReservationsComponent } from './features/tables/reservations/reservations.component';
 import { EditMenuItemComponent } from './features/restaurant/edit-menu-item/edit-menu-item.component';
 import { EditExtraCatalogueComponent } from './features/restaurant/edit-extra-catalogue/edit-extra-catalogue.component';
 import { OrderComponent } from './features/ordering/order/order.component';
@@ -107,6 +109,11 @@ export const routes: Routes = [
     component: ShowQrsComponent,
     canActivate: [authGuard],
   },
+  {
+    path: 'restaurantsAdmin/:restaurantId/reservations',
+    component: ReservationsComponent,
+    canActivate: [authGuard],
+  },
   // Inventory Settings pages matching Blazor (@page "/restaurantsAdmin/{RestaurantId}/inventory-settings", "/restaurantsAdmin/{RestaurantId}/inventory")
   {
     path: 'restaurantsAdmin/:restaurantId/inventory-settings',
@@ -168,8 +175,14 @@ export const routes: Routes = [
   },
   // Manage Menu page
   {
-    path: 'restaurantsAdmin/:restaurantId',
+    path: 'restaurantsAdmin/:restaurantId/menu',
     component: RestaurantAdminComponent,
+    canActivate: [authGuard],
+  },
+  // Restaurant Dashboard page
+  {
+    path: 'restaurantsAdmin/:restaurantId',
+    component: RestaurantDashboardComponent,
     canActivate: [authGuard],
   },
   // Edit Menu Item Translations page (matches Blazor /restaurantsAdmin/{id}/editMenuItem/{category}/{index})

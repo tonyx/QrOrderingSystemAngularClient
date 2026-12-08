@@ -6,6 +6,7 @@ import { RestaurantService } from '../../../core/services/restaurant.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { RestaurantItem } from '../../../core/models/restaurant.models';
 import { MainLayoutComponent } from '../../../shared/components/main-layout/main-layout.component';
+import { LocPipe } from '../../../core/pipes/loc.pipe';
 
 export interface UserDisplayInfo {
   id: string;
@@ -16,7 +17,7 @@ export interface UserDisplayInfo {
 @Component({
   selector: 'app-restaurant-members',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MainLayoutComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MainLayoutComponent, LocPipe],
   templateUrl: './restaurant-members.component.html',
   styleUrls: ['./restaurant-members.component.css'],
 })
