@@ -1290,15 +1290,27 @@ export class RestaurantService {
   }
 
   addMember(restaurantId: string, newMemberId: string): Observable<void> {
-    return this.restaurantOrderingApi.postApiRestaurantIdMembersAdd(restaurantId, newMemberId);
+    return this.restaurantOrderingApi.postApiRestaurantIdMembersAdd(
+      restaurantId,
+      JSON.stringify(newMemberId),
+      { headers: { 'Content-Type': 'application/json' } }
+    );
   }
 
   removeMember(restaurantId: string, memberToRemoveId: string): Observable<void> {
-    return this.restaurantOrderingApi.postApiRestaurantIdMembersRemove(restaurantId, memberToRemoveId);
+    return this.restaurantOrderingApi.postApiRestaurantIdMembersRemove(
+      restaurantId,
+      JSON.stringify(memberToRemoveId),
+      { headers: { 'Content-Type': 'application/json' } }
+    );
   }
 
   transferAdmin(restaurantId: string, newAdminId: string): Observable<void> {
-    return this.restaurantOrderingApi.postApiRestaurantIdAdminTransfer(restaurantId, newAdminId);
+    return this.restaurantOrderingApi.postApiRestaurantIdAdminTransfer(
+      restaurantId,
+      JSON.stringify(newAdminId),
+      { headers: { 'Content-Type': 'application/json' } }
+    );
   }
 
   private enrichRestaurant(rest: RestaurantItem): Observable<RestaurantItem> {

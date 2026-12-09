@@ -30,15 +30,18 @@
                 <div class="alert alert-success">{{ actionSuccessMessage() }}</div>
               }
               <div class="mb-3">
-                <label for="memberEmail" class="form-label">User Email Address / User ID</label>
+                <label for="memberEmail" class="form-label">User ID (GUID)</label>
                 <input
                   type="text"
                   class="form-control"
                   id="memberEmail"
-                  placeholder="user@example.com or User GUID"
+                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
                   [value]="newMemberEmail()"
                   (input)="onEmailInput($event)"
                 />
+                <div class="form-text text-muted small">
+                  Enter the user's GUID (email lookup is not yet supported by the API).
+                </div>
               </div>
               <button class="btn btn-success w-100" (click)="addMember()" [disabled]="isBusy()">
                 @if (isBusy()) {
@@ -79,8 +82,8 @@
               <table class="table table-hover mb-0">
                 <thead class="table-light">
                   <tr>
-                    <th>Username</th>
-                    <th>Email</th>
+                    <th>User / Email</th>
+                    <th>User ID</th>
                     <th>Role</th>
                     <th class="text-end">Actions</th>
                   </tr>
@@ -88,8 +91,8 @@
                 <tbody>
                   <!-- Admin / Owner -->
                   <tr class="table-info font-weight-bold">
-                    <td>{{ adminInfo().username }}</td>
-                    <td>{{ adminInfo().email }}</td>
+                    <td>{{ adminInfo().email || 'Owner' }}</td>
+                    <td><code class="small">{{ adminInfo().id }}</code></td>
                     <td><span class="badge bg-info text-dark">Owner / Admin</span></td>
                     <td class="text-end text-muted"><em>None</em></td>
                   </tr>
@@ -104,8 +107,8 @@
                   } @else {
                     @for (member of membersInfo(); track member.id) {
                       <tr>
-                        <td>{{ member.username }}</td>
-                        <td>{{ member.email }}</td>
+                        <td><span class="text-muted">Not available (ID only)</span></td>
+                        <td><code class="small">{{ member.id }}</code></td>
                         <td><span class="badge bg-secondary">Member</span></td>
                         <td class="text-end">
                           <button
@@ -129,6 +132,9 @@
                 </tbody>
               </table>
             </div>
+            <div class="card-footer text-muted small">
+              Note: The backend currently returns only User IDs for other members, so their usernames and emails cannot be displayed until a user-lookup endpoint is added to the API.
+            </div>
           </div>
         </div>
       </div>
@@ -139,7 +145,7 @@
             <h5>Transfer Restaurant Ownership?</h5>
             <p>
               Are you sure you want to transfer ownership of this restaurant to member
-              <strong>{{ member.username }}</strong> ({{ member.email }})? This will remove your administrator status.
+              <strong>{{ member.email || member.id }}</strong>? This will remove your administrator status.
             </p>
             <div class="confirm-actions">
               <button class="btn btn-secondary" (click)="cancelTransferAdmin()" [disabled]="isBusy()">Cancel</button>

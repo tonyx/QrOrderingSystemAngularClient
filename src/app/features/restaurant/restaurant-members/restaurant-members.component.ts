@@ -10,8 +10,7 @@ import { LocPipe } from '../../../core/pipes/loc.pipe';
 
 export interface UserDisplayInfo {
   id: string;
-  username: string;
-  email: string;
+  email: string | null;
 }
 
 @Component({
@@ -27,6 +26,9 @@ export class RestaurantMembersComponent implements OnInit {
   private readonly restaurantService = inject(RestaurantService);
   private readonly authService = inject(AuthService);
 
+  private static readonly UUID_REGEX =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   restaurantId = signal<string | null>(null);
   restaurant = signal<RestaurantItem | null>(null);
   isLoading = signal<boolean>(true);
@@ -40,8 +42,7 @@ export class RestaurantMembersComponent implements OnInit {
 
   adminInfo = signal<UserDisplayInfo>({
     id: '',
-    username: 'Owner',
-    email: 'Unknown',
+    email: null,
   });
   membersInfo = signal<UserDisplayInfo[]>([]);
   confirmTransferAdminMember = signal<UserDisplayInfo | null>(null);
@@ -77,7 +78,7 @@ export class RestaurantMembersComponent implements OnInit {
       },
       error: (err) => {
         this.isLoading.set(false);
-        this.errorMessage.set(err?.error?.message || err?.message || 'Failed to load restaurant details.');
+        this.errorMessage.set(this.extractErrorMessage(err, 'Failed to load restaurant details.'));
       },
     });
   }
@@ -89,17 +90,13 @@ export class RestaurantMembersComponent implements OnInit {
 
     this.adminInfo.set({
       id: adminId,
-      username: isCurrentAdmin ? currentUser?.email || 'Owner' : 'Owner',
-      email: isCurrentAdmin ? currentUser?.email || 'Unknown' : 'Unknown',
+      email: isCurrentAdmin ? currentUser?.email || null : null,
     });
 
-    const members: UserDisplayInfo[] = (rest.members || []).map((mId) => {
-      return {
-        id: mId,
-        username: `User ${mId.substring(0, 8)}...`,
-        email: mId,
-      };
-    });
+    const members: UserDisplayInfo[] = (rest.members || []).map((mId) => ({
+      id: mId,
+      email: null,
+    }));
     this.membersInfo.set(members);
   }
 
@@ -112,27 +109,34 @@ export class RestaurantMembersComponent implements OnInit {
     this.actionErrorMessage.set(null);
     this.actionSuccessMessage.set(null);
 
-    const emailOrId = this.newMemberEmail().trim();
-    if (!emailOrId) {
-      this.actionErrorMessage.set('Email address or User ID cannot be empty.');
+    const memberId = this.newMemberEmail().trim();
+    if (!memberId) {
+      this.actionErrorMessage.set('User ID (GUID) cannot be empty.');
+      return;
+    }
+
+    if (!RestaurantMembersComponent.UUID_REGEX.test(memberId)) {
+      this.actionErrorMessage.set(
+        'Please enter a valid User ID (GUID), e.g. 12345678-1234-1234-1234-123456789abc. Adding by email address is not supported by the API.'
+      );
       return;
     }
 
     const rest = this.restaurant();
     if (!rest) return;
 
-    if (rest.admin && emailOrId.toLowerCase() === rest.admin.toLowerCase()) {
+    if (rest.admin && memberId.toLowerCase() === rest.admin.toLowerCase()) {
       this.actionErrorMessage.set('This user is already the owner of the restaurant.');
       return;
     }
 
-    if ((rest.members || []).some((m) => m.toLowerCase() === emailOrId.toLowerCase())) {
+    if ((rest.members || []).some((m) => m.toLowerCase() === memberId.toLowerCase())) {
       this.actionErrorMessage.set('This user is already a member of the restaurant.');
       return;
     }
 
     this.isBusy.set(true);
-    this.restaurantService.addMember(rest.restaurantId, emailOrId).subscribe({
+    this.restaurantService.addMember(rest.restaurantId, memberId).subscribe({
       next: () => {
         this.actionSuccessMessage.set('Member added successfully!');
         this.newMemberEmail.set('');
@@ -142,7 +146,7 @@ export class RestaurantMembersComponent implements OnInit {
       error: (err) => {
         this.isBusy.set(false);
         this.actionErrorMessage.set(
-          err?.error?.message || err?.error || err?.message || 'Failed to add member to restaurant.'
+          this.extractErrorMessage(err, 'Failed to add member to restaurant.')
         );
       },
     });
@@ -165,7 +169,7 @@ export class RestaurantMembersComponent implements OnInit {
       error: (err) => {
         this.isBusy.set(false);
         this.actionErrorMessage.set(
-          err?.error?.message || err?.error || err?.message || 'Failed to remove member.'
+          this.extractErrorMessage(err, 'Failed to remove member.')
         );
       },
     });
@@ -198,10 +202,39 @@ export class RestaurantMembersComponent implements OnInit {
         this.isBusy.set(false);
         this.confirmTransferAdminMember.set(null);
         this.actionErrorMessage.set(
-          err?.error?.message || err?.error || err?.message || 'An error occurred during ownership transfer.'
+          this.extractErrorMessage(err, 'An error occurred during ownership transfer.')
         );
       },
     });
+  }
+
+  private extractErrorMessage(err: any, fallback: string): string {
+    if (typeof err?.error === 'string' && err.error.trim()) {
+      return err.error.trim();
+    }
+    if (err?.error && typeof err.error === 'object') {
+      if (typeof err.error.message === 'string' && err.error.message.trim()) {
+        return err.error.message.trim();
+      }
+      if (typeof err.error.detail === 'string' && err.error.detail.trim()) {
+        return err.error.detail.trim();
+      }
+      if (err.error.errors && typeof err.error.errors === 'object') {
+        const messages = Object.values(err.error.errors)
+          .flat()
+          .filter((v): v is string => typeof v === 'string' && v.trim().length > 0);
+        if (messages.length > 0) {
+          return messages.join(' ');
+        }
+      }
+      if (typeof err.error.title === 'string' && err.error.title.trim()) {
+        return err.error.title.trim();
+      }
+    }
+    if (typeof err?.message === 'string' && err.message.trim()) {
+      return err.message.trim();
+    }
+    return fallback;
   }
 
   getRegisterUrl(): string {
