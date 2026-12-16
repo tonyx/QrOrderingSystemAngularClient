@@ -88,6 +88,202 @@
           </div>
         </div>
 
+        <!-- Stock Components Card -->
+        <div class="card shadow-sm border-0 mb-4">
+          <div class="card-header bg-light py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <h5 class="mb-0 fw-bold">
+                <i class="bi bi-boxes me-2 text-primary"></i>{{ 'EditMenuItem_StockComponentsHeader' | loc }}
+              </h5>
+              @if (componentDetails().length > 0) {
+                <span class="badge bg-primary rounded-pill">{{ componentDetails().length }}</span>
+              }
+            </div>
+            <div>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 shadow-sm"
+                (click)="openAddModal()"
+              >
+                <i class="bi bi-plus-circle"></i>
+                <span>{{ 'EditMenuItem_BtnAddStockComponent' | loc }}</span>
+              </button>
+            </div>
+          </div>
+          <div class="card-body p-4">
+            @if (!isStockInventoryEnabled()) {
+              <div class="alert alert-warning py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+                <i class="bi bi-info-circle-fill fs-5 text-warning"></i>
+                <div>
+                  {{
+                    (isStockInventoryDisabled()
+                      ? 'EditMenuItem_CatalogueDisabledNotice'
+                      : 'EditMenuItem_CatalogueUnavailableNotice') | loc
+                  }}
+                </div>
+              </div>
+            }
+
+            @if (componentDetails().length === 0) {
+              <p class="text-muted mb-0">{{ 'EditMenuItem_NoStockComponents' | loc }}</p>
+            } @else {
+              <div class="table-responsive">
+                <table class="table table-bordered align-middle mb-0">
+                  <thead class="table-light">
+                    <tr>
+                      <th>{{ 'EditMenuItem_ColComponentName' | loc }}</th>
+                      <th style="width: 20%;">{{ 'EditMenuItem_ColComponentQuantity' | loc }}</th>
+                      <th style="width: 20%;">{{ 'EditMenuItem_ColComponentStatus' | loc }}</th>
+                      <th style="width: 25%;">{{ 'EditMenuItem_ColActions' | loc }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (comp of componentDetails(); track $index) {
+                      <tr>
+                        <td>
+                          @if (comp.isUnresolved) {
+                            <i class="bi bi-exclamation-triangle text-warning me-2"></i>
+                            <strong>{{ comp.componentName }}</strong>
+                          } @else if (comp.isDeleted) {
+                            <i class="bi bi-trash text-danger me-2"></i>
+                            <strong class="text-decoration-line-through text-muted">{{ comp.componentName }}</strong>
+                          } @else if (comp.kind === 'equivalenceClass') {
+                            <i class="bi bi-diagram-3-fill text-info me-2"></i>
+                            <strong>{{ comp.componentName }}</strong>
+                          } @else {
+                            <i class="bi bi-box-seam-fill text-success me-2"></i>
+                            <strong>{{ comp.componentName }}</strong>
+                          }
+                        </td>
+                        <td>
+                          {{ comp.quantity.display || '—' }}
+                        </td>
+                        <td>
+                          @if (comp.isUnresolved) {
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                              <i class="bi bi-question-circle me-1"></i>{{ 'EditMenuItem_StatusUnresolved' | loc }}
+                            </span>
+                          } @else if (comp.isDeleted) {
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                              <i class="bi bi-exclamation-octagon me-1"></i>{{ 'EditMenuItem_StatusDeleted' | loc }}
+                            </span>
+                          } @else if (comp.kind === 'equivalenceClass') {
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                              <i class="bi bi-diagram-3-fill me-1"></i>{{ 'ExtraCat_EquivalenceClassTag' | loc }}
+                            </span>
+                          } @else {
+                            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                              <i class="bi bi-check-circle me-1"></i>{{ 'EditMenuItem_StatusResolved' | loc }}
+                            </span>
+                          }
+                        </td>
+                        <td>
+                          <div class="d-flex align-items-center gap-1 flex-wrap">
+                            @if (comp.isUnresolved) {
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-warning py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm"
+                                [title]="
+                                  !isStockInventoryEnabled()
+                                    ? ((isStockInventoryDisabled()
+                                        ? 'EditMenuItem_CatalogueDisabledResolveTooltip'
+                                        : 'EditMenuItem_CatalogueUnavailableResolveTooltip') | loc)
+                                    : stockInventory() === null
+                                      ? 'Stock inventory not configured'
+                                      : 'Click to resolve with a Stock Inventory Item'
+                                "
+                                [disabled]="!isStockInventoryEnabled()"
+                                (click)="startResolveComponent(comp)"
+                              >
+                                <i class="bi bi-link-45deg"></i>
+                                <span>{{ 'EditMenuItem_BtnResolve' | loc }}</span>
+                              </button>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm"
+                                [title]="'EditMenuItem_BtnEditStockComponent' | loc"
+                                (click)="startEditComponent(comp)"
+                              >
+                                <i class="bi bi-pencil"></i>
+                                <span>{{ 'EditMenuItem_BtnEditStockComponent' | loc }}</span>
+                              </button>
+                            } @else if (comp.isDeleted) {
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-outline-warning py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm"
+                                [title]="
+                                  !isStockInventoryEnabled()
+                                    ? ((isStockInventoryDisabled()
+                                        ? 'EditMenuItem_CatalogueDisabledResolveTooltip'
+                                        : 'EditMenuItem_CatalogueUnavailableResolveTooltip') | loc)
+                                    : 'Re-resolve with active item'
+                                "
+                                [disabled]="!isStockInventoryEnabled()"
+                                (click)="startResolveComponent(comp)"
+                              >
+                                <i class="bi bi-link-45deg"></i>
+                                <span>{{ 'EditMenuItem_BtnReResolve' | loc }}</span>
+                              </button>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm"
+                                [title]="'EditMenuItem_BtnEditStockComponent' | loc"
+                                (click)="startEditComponent(comp)"
+                              >
+                                <i class="bi bi-pencil"></i>
+                                <span>{{ 'EditMenuItem_BtnEditStockComponent' | loc }}</span>
+                              </button>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary py-1 px-2 d-inline-flex align-items-center gap-1"
+                                title="Unbind stock item (revert to unresolved)"
+                                (click)="unbindStockComponent(comp)"
+                                [disabled]="isUnbindingComponent()"
+                              >
+                                <i class="bi bi-link-45deg text-danger"></i>
+                                <span>{{ 'EditMenuItem_BtnUnbind' | loc }}</span>
+                              </button>
+                            } @else {
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-outline-primary py-1 px-2 d-inline-flex align-items-center gap-1 shadow-sm"
+                                [title]="'EditMenuItem_BtnEditStockComponent' | loc"
+                                (click)="startEditComponent(comp)"
+                              >
+                                <i class="bi bi-pencil"></i>
+                                <span>{{ 'EditMenuItem_BtnEditStockComponent' | loc }}</span>
+                              </button>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary py-1 px-2 d-inline-flex align-items-center gap-1"
+                                title="Unbind stock item (revert to unresolved)"
+                                (click)="unbindStockComponent(comp)"
+                                [disabled]="isUnbindingComponent()"
+                              >
+                                <i class="bi bi-link-45deg text-danger"></i>
+                                <span>{{ 'EditMenuItem_BtnUnbind' | loc }}</span>
+                              </button>
+                            }
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-outline-danger py-1 px-2 d-inline-flex align-items-center gap-1"
+                              [title]="'EditMenuItem_BtnRemove' | loc"
+                              (click)="removeComponent(comp)"
+                              [disabled]="isRemovingComponent()"
+                            >
+                              <i class="bi bi-trash"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </div>
+
         <!-- Translations Card -->
         <div class="card shadow-sm border-0">
           <div class="card-header bg-light py-3">
@@ -161,6 +357,755 @@
           </div>
         </div>
       }
+    }
+
+    <!-- Edit / Resolve Stock Component Modal -->
+    @if (showEditModal() && editingComponent(); as editingComp) {
+      <div class="modal fade show d-block stock-modal-backdrop" tabindex="-1" (click)="closeEditModal()">
+        <div class="modal-dialog modal-dialog-centered modal-lg" (click)="$event.stopPropagation()">
+          <div class="modal-content shadow-lg border-0 stock-modal-content">
+            <div class="modal-header border-0 pb-0">
+              <div>
+                <h5 class="modal-title fw-bold stock-modal-title">
+                  <i
+                    class="bi me-1"
+                    [ngClass]="isResolveAction() ? 'bi-link-45deg text-warning' : 'bi-pencil-square text-primary'"
+                  ></i>
+                  {{ (isResolveAction() ? 'ExtraCat_ModalResolveTitle' : 'EditMenuItem_ModalEditStockTitle') | loc }}
+                </h5>
+                <div class="text-muted small mt-1">
+                  Menu Item: <strong class="text-dark">{{ menuItem()?.name }}</strong> &bull;
+                  Original: <span class="badge bg-secondary-subtle text-dark border">{{ editingComp.componentName }}</span>
+                  @if (editingComp.quantity.display) {
+                    <span class="badge bg-light text-dark border ms-1">Qty: {{ editingComp.quantity.display }}</span>
+                  }
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn-close"
+                (click)="closeEditModal()"
+                [disabled]="isEditingComponent()"
+              ></button>
+            </div>
+
+            <div class="modal-body py-3 stock-modal-body">
+              <div class="btn-group w-100 mb-3" role="group">
+                <button
+                  type="button"
+                  class="btn"
+                  [ngClass]="editMode() === 'equivalenceClass' ? 'btn-primary' : 'btn-outline-primary'"
+                  (click)="setEditMode('equivalenceClass')"
+                  [disabled]="!isStockInventoryEnabled()"
+                  [title]="
+                    !isStockInventoryEnabled()
+                      ? ((isStockInventoryDisabled()
+                          ? 'EditMenuItem_CatalogueDisabledResolveTooltip'
+                          : 'EditMenuItem_CatalogueUnavailableResolveTooltip') | loc)
+                      : ''
+                  "
+                >
+                  <i class="bi bi-diagram-3 me-1"></i>{{ 'EditMenuItem_TabEquivalenceClass' | loc }}
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  [ngClass]="editMode() === 'inventory' ? 'btn-primary' : 'btn-outline-primary'"
+                  (click)="setEditMode('inventory')"
+                  [disabled]="!isStockInventoryEnabled()"
+                  [title]="
+                    !isStockInventoryEnabled()
+                      ? ((isStockInventoryDisabled()
+                          ? 'EditMenuItem_CatalogueDisabledResolveTooltip'
+                          : 'EditMenuItem_CatalogueUnavailableResolveTooltip') | loc)
+                      : ''
+                  "
+                >
+                  <i class="bi bi-boxes me-1"></i>{{ 'EditMenuItem_TabSpecificItem' | loc }}
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  [ngClass]="editMode() === 'custom' ? 'btn-primary' : 'btn-outline-primary'"
+                  (click)="setEditMode('custom')"
+                >
+                  <i class="bi bi-pencil-square me-1"></i>{{ 'EditMenuItem_TabCustom' | loc }}
+                </button>
+              </div>
+
+              @if (!isStockInventoryEnabled()) {
+                <div class="alert alert-warning py-2 px-3 small mb-3">
+                  <i class="bi bi-exclamation-triangle me-1"></i>
+                  {{
+                    (isStockInventoryDisabled()
+                      ? 'EditMenuItem_CatalogueDisabledNotice'
+                      : 'EditMenuItem_CatalogueUnavailableNotice') | loc
+                  }}
+                </div>
+              }
+
+              @if (editMode() === 'equivalenceClass') {
+                <div class="mb-3">
+                  <label for="editEqSearchInput" class="form-label fw-semibold small">
+                    <i class="bi bi-search me-1 text-primary"></i>{{ 'ExtraCat_SearchEquivalenceClass' | loc }}
+                  </label>
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input
+                      id="editEqSearchInput"
+                      type="text"
+                      class="form-control"
+                      [placeholder]="'ExtraCat_SearchEquivalenceClassPlaceholder' | loc"
+                      [ngModel]="editEquivalenceSearchQuery()"
+                      (ngModelChange)="onEditEquivalenceSearchInput($event)"
+                    />
+                    @if (editEquivalenceSearchQuery().trim()) {
+                      <button class="btn btn-outline-secondary" type="button" (click)="clearEditEquivalenceSearch()">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    }
+                  </div>
+                  <div class="form-text small d-flex justify-content-between">
+                    <span>{{ 'ExtraCat_ShowingMatches' | loc:editEquivalenceSearchResults().length }}</span>
+                    <span class="text-muted">{{ 'ExtraCat_ClickMatchingItemHint' | loc }}</span>
+                  </div>
+                </div>
+
+                @if (editEquivalenceSearchResults().length === 0) {
+                  <div class="text-center py-4 bg-light rounded border mb-3">
+                    <i class="bi bi-diagram-3 text-secondary fs-3 d-block mb-2"></i>
+                    <p class="text-muted mb-1">
+                      {{ 'ExtraCat_NoMatchingEquivalenceClassFound' | loc:editEquivalenceSearchQuery() }}
+                    </p>
+                    <span class="small text-muted">{{ 'ExtraCat_NoEquivalenceClassesHint' | loc }}</span>
+                  </div>
+                } @else {
+                  <div class="d-flex flex-column gap-2 mb-3 stock-search-list">
+                    @for (eqClass of editEquivalenceSearchResults(); track eqClass.id) {
+                      @let isSelected = editSelectedEquivalenceClass()?.id === eqClass.id;
+                      <div
+                        class="card p-3 stock-select-card"
+                        [ngClass]="isSelected ? 'border-primary bg-primary-subtle shadow-sm' : 'border bg-white'"
+                        (click)="editSelectedEquivalenceClass.set(eqClass)"
+                      >
+                        <div class="d-flex align-items-start justify-content-between gap-2">
+                          <div class="d-flex align-items-start gap-2">
+                            <div class="pt-1">
+                              <i
+                                class="bi fs-5"
+                                [ngClass]="isSelected ? 'bi-check-circle-fill text-primary' : 'bi-circle text-muted'"
+                              ></i>
+                            </div>
+                            <div>
+                              <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="fw-bold text-dark fs-6">{{ eqClass.name }}</span>
+                                <span class="badge bg-secondary-subtle text-dark border small">
+                                  Dimension: {{ eqClass.dimension }}
+                                </span>
+                                <span class="badge bg-info-subtle text-dark border small">
+                                  {{ 'ExtraCat_ItemsInClassCount' | loc:eqClass.itemIds.length }}
+                                </span>
+                              </div>
+                              @if (eqClass.memberNames.length > 0) {
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                  @for (memberName of eqClass.memberNames.slice(0, 4); track $index) {
+                                    <span class="badge bg-light text-secondary border stock-member-badge">
+                                      {{ memberName }}
+                                    </span>
+                                  }
+                                  @if (eqClass.memberNames.length > 4) {
+                                    <span class="badge bg-light text-muted border stock-member-badge">
+                                      +{{ eqClass.memberNames.length - 4 }} more
+                                    </span>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          </div>
+                          <div>
+                            <span
+                              class="badge"
+                              [ngClass]="isSelected ? 'bg-primary text-white' : 'bg-light text-secondary border'"
+                            >
+                              {{ (isSelected ? 'ExtraCat_SelectedBadge' : 'ExtraCat_SelectBadge') | loc }}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              } @else if (editMode() === 'inventory') {
+                <div class="mb-3">
+                  <label for="editStockSearchInput" class="form-label fw-semibold small">
+                    <i class="bi bi-search me-1 text-primary"></i>{{ 'ExtraCat_SearchInStockInventory' | loc }}
+                  </label>
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input
+                      id="editStockSearchInput"
+                      type="text"
+                      class="form-control"
+                      [placeholder]="'ExtraCat_SearchByProductPlaceholder' | loc"
+                      [ngModel]="editSearchQuery()"
+                      (ngModelChange)="onEditSearchInput($event)"
+                    />
+                    @if (editSearchQuery().trim()) {
+                      <button class="btn btn-outline-secondary" type="button" (click)="clearEditSearch()">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    }
+                  </div>
+                  <div class="form-text small d-flex justify-content-between">
+                    <span>{{ 'ExtraCat_ShowingMatches' | loc:editSearchResults().length }}</span>
+                    <span class="text-muted">{{ 'ExtraCat_ClickMatchingItemHint' | loc }}</span>
+                  </div>
+                </div>
+
+                @if (editSearchResults().length === 0) {
+                  <div class="text-center py-4 bg-light rounded border mb-3">
+                    <i class="bi bi-inbox text-secondary fs-3 d-block mb-2"></i>
+                    <p class="text-muted mb-1">{{ 'ExtraCat_NoMatchingStockFound' | loc:editSearchQuery() }}</p>
+                    <span class="small text-muted">{{ 'ExtraCat_NoMatchingStockHint' | loc }}</span>
+                  </div>
+                } @else {
+                  <div class="d-flex flex-column gap-2 mb-3 stock-search-list">
+                    @for (stockItem of editSearchResults(); track stockItem.id) {
+                      @let isSelected = editSelectedItem()?.id === stockItem.id;
+                      <div
+                        class="card p-2 stock-select-card"
+                        [ngClass]="isSelected ? 'border-primary bg-primary-subtle shadow-sm' : 'border bg-white'"
+                        (click)="editSelectedItem.set(stockItem)"
+                      >
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                          <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <i
+                              class="bi"
+                              [ngClass]="isSelected ? 'bi-check-circle-fill text-primary' : 'bi-circle text-muted'"
+                            ></i>
+                            <span class="fw-bold text-dark">{{ stockItem.name }}</span>
+                            <span class="badge bg-secondary-subtle text-dark border small">
+                              UOM: {{ stockItem.unitOfMeasureDisplay }}
+                            </span>
+                            @if (stockItem.brand) {
+                              <span class="badge bg-info-subtle text-dark border small">
+                                <i class="bi bi-tag me-1"></i>{{ stockItem.brand }}
+                              </span>
+                            }
+                          </div>
+                          <span
+                            class="badge"
+                            [ngClass]="isSelected ? 'bg-primary text-white' : 'bg-light text-secondary border'"
+                          >
+                            {{ (isSelected ? 'ExtraCat_SelectedBadge' : 'ExtraCat_SelectBadge') | loc }}
+                          </span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              } @else {
+                <div class="mb-3">
+                  <label for="editCustomIngredientName" class="form-label fw-semibold small">
+                    <i class="bi bi-tag me-1 text-primary"></i>{{ 'EditMenuItem_CustomIngredientNameLabel' | loc }}
+                  </label>
+                  <input
+                    id="editCustomIngredientName"
+                    type="text"
+                    class="form-control"
+                    [placeholder]="'EditMenuItem_IngredientNamePlaceholder' | loc"
+                    [ngModel]="editCustomName()"
+                    (ngModelChange)="editCustomName.set($event)"
+                  />
+                </div>
+              }
+
+              <!-- Quantity Section -->
+              <div class="card p-3 bg-light border">
+                <label class="form-label fw-semibold small mb-2">
+                  <i class="bi bi-speedometer2 me-1 text-primary"></i>{{ 'EditMenuItem_QuantityLabel' | loc }}
+                </label>
+                <div class="form-check mb-2">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    id="editUnspecifiedCheck"
+                    [ngModel]="editIsUnspecifiedQuantity()"
+                    (ngModelChange)="editIsUnspecifiedQuantity.set($event)"
+                  />
+                  <label class="form-check-label small" for="editUnspecifiedCheck">
+                    {{ 'EditMenuItem_UnspecifiedQuantity' | loc }}
+                  </label>
+                </div>
+                @if (!editIsUnspecifiedQuantity()) {
+                  <div class="input-group input-group-sm">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.001"
+                      class="form-control"
+                      [placeholder]="'EditMenuItem_EnterQuantityPlaceholder' | loc"
+                      [ngModel]="editQuantity()"
+                      (ngModelChange)="editQuantity.set($event)"
+                    />
+                    @if (editMode() === 'equivalenceClass' && editSelectedEquivalenceClass()) {
+                      <span class="input-group-text">{{ editSelectedEquivalenceClass()?.dimension }}</span>
+                    } @else if (editMode() === 'inventory' && editSelectedItem()) {
+                      <span class="input-group-text">{{ editSelectedItem()?.unitOfMeasureDisplay }}</span>
+                    }
+                  </div>
+
+                  <div class="form-check mt-2 mb-1">
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      id="editToleranceCheck"
+                      [ngModel]="editHasTolerance()"
+                      (ngModelChange)="editHasTolerance.set($event)"
+                    />
+                    <label class="form-check-label small" for="editToleranceCheck">
+                      {{ 'EditMenuItem_ToleranceCheckbox' | loc }}
+                    </label>
+                  </div>
+                  @if (editHasTolerance()) {
+                    <div class="input-group input-group-sm mt-1">
+                      <span class="input-group-text">±</span>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.001"
+                        class="form-control"
+                        [placeholder]="'EditMenuItem_TolerancePlaceholder' | loc"
+                        [ngModel]="editTolerance()"
+                        (ngModelChange)="editTolerance.set($event)"
+                      />
+                      @if (editMode() === 'equivalenceClass' && editSelectedEquivalenceClass()) {
+                        <span class="input-group-text">{{ editSelectedEquivalenceClass()?.dimension }}</span>
+                      } @else if (editMode() === 'inventory' && editSelectedItem()) {
+                        <span class="input-group-text">{{ editSelectedItem()?.unitOfMeasureDisplay }}</span>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+
+            <div class="modal-footer border-0 pt-0 d-flex justify-content-between align-items-center">
+              <div>
+                @if (editMode() === 'equivalenceClass' && editSelectedEquivalenceClass(); as selEq) {
+                  <span class="small text-success fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>Selected: <strong>{{ selEq.name }}</strong>
+                    <span class="badge bg-primary-subtle text-primary border ms-1">
+                      {{ 'ExtraCat_EquivalenceClassTag' | loc }}
+                    </span>
+                  </span>
+                } @else if (editMode() === 'inventory' && editSelectedItem(); as selItem) {
+                  <span class="small text-success fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>Selected: <strong>{{ selItem.name }}</strong>
+                  </span>
+                }
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm px-3"
+                  (click)="closeEditModal()"
+                  [disabled]="isEditingComponent()"
+                >
+                  {{ 'EditMenuItem_BtnCancel' | loc }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm px-4 d-inline-flex align-items-center gap-1 shadow-sm"
+                  [ngClass]="isResolveAction() ? 'btn-success' : 'btn-primary'"
+                  [disabled]="isEditConfirmDisabled() || isEditingComponent()"
+                  (click)="confirmEditComponent()"
+                >
+                  @if (isEditingComponent()) {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    <span>{{ 'EditMenuItem_BtnSaving' | loc }}</span>
+                  } @else {
+                    <i class="bi" [ngClass]="isResolveAction() ? 'bi-check-circle-fill' : 'bi-check-lg'"></i>
+                    <span>
+                      {{
+                        (isResolveAction() ? 'ExtraCat_BtnConfirmLinkStockItem' : 'EditMenuItem_BtnSaveComponent') | loc
+                      }}
+                    </span>
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Add Stock Component Modal -->
+    @if (showAddModal()) {
+      <div class="modal fade show d-block stock-modal-backdrop" tabindex="-1" (click)="closeAddModal()">
+        <div class="modal-dialog modal-dialog-centered modal-lg" (click)="$event.stopPropagation()">
+          <div class="modal-content shadow-lg border-0 stock-modal-content">
+            <div class="modal-header border-0 pb-0">
+              <div>
+                <h5 class="modal-title fw-bold stock-modal-title">
+                  <i class="bi bi-plus-circle me-1 text-primary"></i>{{ 'EditMenuItem_ModalAddStockTitle' | loc }}
+                </h5>
+                <div class="text-muted small mt-1">
+                  Menu Item: <strong class="text-dark">{{ menuItem()?.name }}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn-close"
+                (click)="closeAddModal()"
+                [disabled]="isAddingComponent()"
+              ></button>
+            </div>
+
+            <div class="modal-body py-3 stock-modal-body">
+              <div class="btn-group w-100 mb-3" role="group">
+                <button
+                  type="button"
+                  class="btn"
+                  [ngClass]="addMode() === 'equivalenceClass' ? 'btn-primary' : 'btn-outline-primary'"
+                  (click)="setAddMode('equivalenceClass')"
+                  [disabled]="!isStockInventoryEnabled()"
+                  [title]="
+                    !isStockInventoryEnabled()
+                      ? ((isStockInventoryDisabled()
+                          ? 'EditMenuItem_CatalogueDisabledResolveTooltip'
+                          : 'EditMenuItem_CatalogueUnavailableResolveTooltip') | loc)
+                      : ''
+                  "
+                >
+                  <i class="bi bi-diagram-3 me-1"></i>{{ 'EditMenuItem_TabEquivalenceClass' | loc }}
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  [ngClass]="addMode() === 'inventory' ? 'btn-primary' : 'btn-outline-primary'"
+                  (click)="setAddMode('inventory')"
+                  [disabled]="!isStockInventoryEnabled()"
+                  [title]="
+                    !isStockInventoryEnabled()
+                      ? ((isStockInventoryDisabled()
+                          ? 'EditMenuItem_CatalogueDisabledResolveTooltip'
+                          : 'EditMenuItem_CatalogueUnavailableResolveTooltip') | loc)
+                      : ''
+                  "
+                >
+                  <i class="bi bi-boxes me-1"></i>{{ 'EditMenuItem_TabSpecificItem' | loc }}
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  [ngClass]="addMode() === 'custom' ? 'btn-primary' : 'btn-outline-primary'"
+                  (click)="setAddMode('custom')"
+                >
+                  <i class="bi bi-pencil-square me-1"></i>{{ 'EditMenuItem_TabCustom' | loc }}
+                </button>
+              </div>
+
+              @if (!isStockInventoryEnabled()) {
+                <div class="alert alert-warning py-2 px-3 small mb-3">
+                  <i class="bi bi-exclamation-triangle me-1"></i>
+                  {{
+                    (isStockInventoryDisabled()
+                      ? 'EditMenuItem_CatalogueDisabledNotice'
+                      : 'EditMenuItem_CatalogueUnavailableNotice') | loc
+                  }}
+                </div>
+              }
+
+              @if (addMode() === 'equivalenceClass') {
+                <div class="mb-3">
+                  <label for="addEqSearchInput" class="form-label fw-semibold small">
+                    <i class="bi bi-search me-1 text-primary"></i>{{ 'ExtraCat_SearchEquivalenceClass' | loc }}
+                  </label>
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input
+                      id="addEqSearchInput"
+                      type="text"
+                      class="form-control"
+                      [placeholder]="'ExtraCat_SearchEquivalenceClassPlaceholder' | loc"
+                      [ngModel]="addEquivalenceSearchQuery()"
+                      (ngModelChange)="onAddEquivalenceSearchInput($event)"
+                    />
+                    @if (addEquivalenceSearchQuery().trim()) {
+                      <button class="btn btn-outline-secondary" type="button" (click)="clearAddEquivalenceSearch()">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    }
+                  </div>
+                  <div class="form-text small d-flex justify-content-between">
+                    <span>{{ 'ExtraCat_ShowingMatches' | loc:addEquivalenceSearchResults().length }}</span>
+                    <span class="text-muted">{{ 'ExtraCat_ClickMatchingItemHint' | loc }}</span>
+                  </div>
+                </div>
+
+                @if (addEquivalenceSearchResults().length === 0) {
+                  <div class="text-center py-4 bg-light rounded border mb-3">
+                    <i class="bi bi-diagram-3 text-secondary fs-3 d-block mb-2"></i>
+                    <p class="text-muted mb-1">
+                      {{ 'ExtraCat_NoMatchingEquivalenceClassFound' | loc:addEquivalenceSearchQuery() }}
+                    </p>
+                    <span class="small text-muted">{{ 'ExtraCat_NoEquivalenceClassesHint' | loc }}</span>
+                  </div>
+                } @else {
+                  <div class="d-flex flex-column gap-2 mb-3 stock-search-list">
+                    @for (eqClass of addEquivalenceSearchResults(); track eqClass.id) {
+                      @let isSelected = addSelectedEquivalenceClass()?.id === eqClass.id;
+                      <div
+                        class="card p-3 stock-select-card"
+                        [ngClass]="isSelected ? 'border-primary bg-primary-subtle shadow-sm' : 'border bg-white'"
+                        (click)="addSelectedEquivalenceClass.set(eqClass)"
+                      >
+                        <div class="d-flex align-items-start justify-content-between gap-2">
+                          <div class="d-flex align-items-start gap-2">
+                            <div class="pt-1">
+                              <i
+                                class="bi fs-5"
+                                [ngClass]="isSelected ? 'bi-check-circle-fill text-primary' : 'bi-circle text-muted'"
+                              ></i>
+                            </div>
+                            <div>
+                              <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="fw-bold text-dark fs-6">{{ eqClass.name }}</span>
+                                <span class="badge bg-secondary-subtle text-dark border small">
+                                  Dimension: {{ eqClass.dimension }}
+                                </span>
+                                <span class="badge bg-info-subtle text-dark border small">
+                                  {{ 'ExtraCat_ItemsInClassCount' | loc:eqClass.itemIds.length }}
+                                </span>
+                              </div>
+                              @if (eqClass.memberNames.length > 0) {
+                                <div class="d-flex flex-wrap gap-1 mt-1">
+                                  @for (memberName of eqClass.memberNames.slice(0, 4); track $index) {
+                                    <span class="badge bg-light text-secondary border stock-member-badge">
+                                      {{ memberName }}
+                                    </span>
+                                  }
+                                  @if (eqClass.memberNames.length > 4) {
+                                    <span class="badge bg-light text-muted border stock-member-badge">
+                                      +{{ eqClass.memberNames.length - 4 }} more
+                                    </span>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          </div>
+                          <div>
+                            <span
+                              class="badge"
+                              [ngClass]="isSelected ? 'bg-primary text-white' : 'bg-light text-secondary border'"
+                            >
+                              {{ (isSelected ? 'ExtraCat_SelectedBadge' : 'ExtraCat_SelectBadge') | loc }}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              } @else if (addMode() === 'inventory') {
+                <div class="mb-3">
+                  <label for="addStockSearchInput" class="form-label fw-semibold small">
+                    <i class="bi bi-search me-1 text-primary"></i>{{ 'ExtraCat_SearchInStockInventory' | loc }}
+                  </label>
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                    <input
+                      id="addStockSearchInput"
+                      type="text"
+                      class="form-control"
+                      [placeholder]="'ExtraCat_SearchByProductPlaceholder' | loc"
+                      [ngModel]="addSearchQuery()"
+                      (ngModelChange)="onAddSearchInput($event)"
+                    />
+                    @if (addSearchQuery().trim()) {
+                      <button class="btn btn-outline-secondary" type="button" (click)="clearAddSearch()">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    }
+                  </div>
+                  <div class="form-text small d-flex justify-content-between">
+                    <span>{{ 'ExtraCat_ShowingMatches' | loc:addSearchResults().length }}</span>
+                    <span class="text-muted">{{ 'ExtraCat_ClickMatchingItemHint' | loc }}</span>
+                  </div>
+                </div>
+
+                @if (addSearchResults().length === 0) {
+                  <div class="text-center py-4 bg-light rounded border mb-3">
+                    <i class="bi bi-inbox text-secondary fs-3 d-block mb-2"></i>
+                    <p class="text-muted mb-1">{{ 'ExtraCat_NoMatchingStockFound' | loc:addSearchQuery() }}</p>
+                    <span class="small text-muted">{{ 'ExtraCat_NoMatchingStockHint' | loc }}</span>
+                  </div>
+                } @else {
+                  <div class="d-flex flex-column gap-2 mb-3 stock-search-list">
+                    @for (stockItem of addSearchResults(); track stockItem.id) {
+                      @let isSelected = addSelectedItem()?.id === stockItem.id;
+                      <div
+                        class="card p-2 stock-select-card"
+                        [ngClass]="isSelected ? 'border-primary bg-primary-subtle shadow-sm' : 'border bg-white'"
+                        (click)="addSelectedItem.set(stockItem)"
+                      >
+                        <div class="d-flex align-items-center justify-content-between gap-2">
+                          <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <i
+                              class="bi"
+                              [ngClass]="isSelected ? 'bi-check-circle-fill text-primary' : 'bi-circle text-muted'"
+                            ></i>
+                            <span class="fw-bold text-dark">{{ stockItem.name }}</span>
+                            <span class="badge bg-secondary-subtle text-dark border small">
+                              UOM: {{ stockItem.unitOfMeasureDisplay }}
+                            </span>
+                            @if (stockItem.brand) {
+                              <span class="badge bg-info-subtle text-dark border small">
+                                <i class="bi bi-tag me-1"></i>{{ stockItem.brand }}
+                              </span>
+                            }
+                          </div>
+                          <span
+                            class="badge"
+                            [ngClass]="isSelected ? 'bg-primary text-white' : 'bg-light text-secondary border'"
+                          >
+                            {{ (isSelected ? 'ExtraCat_SelectedBadge' : 'ExtraCat_SelectBadge') | loc }}
+                          </span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              } @else {
+                <div class="mb-3">
+                  <label for="customIngredientName" class="form-label fw-semibold small">
+                    <i class="bi bi-tag me-1 text-primary"></i>{{ 'EditMenuItem_CustomIngredientNameLabel' | loc }}
+                  </label>
+                  <input
+                    id="customIngredientName"
+                    type="text"
+                    class="form-control"
+                    [placeholder]="'EditMenuItem_IngredientNamePlaceholder' | loc"
+                    [ngModel]="addCustomName()"
+                    (ngModelChange)="addCustomName.set($event)"
+                  />
+                </div>
+              }
+
+              <!-- Quantity Section -->
+              <div class="card p-3 bg-light border">
+                <label class="form-label fw-semibold small mb-2">
+                  <i class="bi bi-speedometer2 me-1 text-primary"></i>{{ 'EditMenuItem_QuantityLabel' | loc }}
+                </label>
+                <div class="form-check mb-2">
+                  <input
+                    class="form-check-input"
+                    type="checkbox"
+                    id="addUnspecifiedCheck"
+                    [ngModel]="addIsUnspecifiedQuantity()"
+                    (ngModelChange)="addIsUnspecifiedQuantity.set($event)"
+                  />
+                  <label class="form-check-label small" for="addUnspecifiedCheck">
+                    {{ 'EditMenuItem_UnspecifiedQuantity' | loc }}
+                  </label>
+                </div>
+                @if (!addIsUnspecifiedQuantity()) {
+                  <div class="input-group input-group-sm">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.001"
+                      class="form-control"
+                      [placeholder]="'EditMenuItem_EnterQuantityPlaceholder' | loc"
+                      [ngModel]="addQuantity()"
+                      (ngModelChange)="addQuantity.set($event)"
+                    />
+                    @if (addMode() === 'equivalenceClass' && addSelectedEquivalenceClass()) {
+                      <span class="input-group-text">{{ addSelectedEquivalenceClass()?.dimension }}</span>
+                    } @else if (addMode() === 'inventory' && addSelectedItem()) {
+                      <span class="input-group-text">{{ addSelectedItem()?.unitOfMeasureDisplay }}</span>
+                    }
+                  </div>
+
+                  <div class="form-check mt-2 mb-1">
+                    <input
+                      class="form-check-input"
+                      type="checkbox"
+                      id="addToleranceCheck"
+                      [ngModel]="addHasTolerance()"
+                      (ngModelChange)="addHasTolerance.set($event)"
+                    />
+                    <label class="form-check-label small" for="addToleranceCheck">
+                      {{ 'EditMenuItem_ToleranceCheckbox' | loc }}
+                    </label>
+                  </div>
+                  @if (addHasTolerance()) {
+                    <div class="input-group input-group-sm mt-1">
+                      <span class="input-group-text">±</span>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.001"
+                        class="form-control"
+                        [placeholder]="'EditMenuItem_TolerancePlaceholder' | loc"
+                        [ngModel]="addTolerance()"
+                        (ngModelChange)="addTolerance.set($event)"
+                      />
+                      @if (addMode() === 'equivalenceClass' && addSelectedEquivalenceClass()) {
+                        <span class="input-group-text">{{ addSelectedEquivalenceClass()?.dimension }}</span>
+                      } @else if (addMode() === 'inventory' && addSelectedItem()) {
+                        <span class="input-group-text">{{ addSelectedItem()?.unitOfMeasureDisplay }}</span>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+
+            <div class="modal-footer border-0 pt-0 d-flex justify-content-between align-items-center">
+              <div>
+                @if (addMode() === 'equivalenceClass' && addSelectedEquivalenceClass(); as selEq) {
+                  <span class="small text-success fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>Selected: <strong>{{ selEq.name }}</strong>
+                    <span class="badge bg-primary-subtle text-primary border ms-1">
+                      {{ 'ExtraCat_EquivalenceClassTag' | loc }}
+                    </span>
+                  </span>
+                } @else if (addMode() === 'inventory' && addSelectedItem(); as selItem) {
+                  <span class="small text-success fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>Selected: <strong>{{ selItem.name }}</strong>
+                  </span>
+                }
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm px-3"
+                  (click)="closeAddModal()"
+                  [disabled]="isAddingComponent()"
+                >
+                  {{ 'EditMenuItem_BtnCancel' | loc }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm px-4 d-inline-flex align-items-center gap-1 shadow-sm"
+                  [disabled]="isAddConfirmDisabled() || isAddingComponent()"
+                  (click)="confirmAddComponent()"
+                >
+                  @if (isAddingComponent()) {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    <span>{{ 'EditMenuItem_BtnAdding' | loc }}</span>
+                  } @else {
+                    <i class="bi bi-plus-circle"></i>
+                    <span>{{ 'EditMenuItem_BtnAddComponent' | loc }}</span>
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     }
   </div>
 </app-main-layout>

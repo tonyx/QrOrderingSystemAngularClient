@@ -1,1 +1,35 @@
+.stock-modal-backdrop {
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 1060;
+}
 
+.stock-modal-content {
+  border-radius: 1rem;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.stock-modal-title {
+  color: #0f172a;
+}
+
+.stock-modal-body {
+  overflow-y: auto;
+}
+
+.stock-search-list {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.stock-select-card {
+  cursor: pointer;
+  border-radius: 0.5rem;
+  transition: all 0.15s ease-in-out;
+}
+
+.stock-member-badge {
+  font-size: 0.72rem;
+}

@@ -508,6 +508,33 @@ export class RestaurantService {
     });
   }
 
+  addStockComponentToMenuItem(restaurantId: string, menuItemName: string, stockComponent: any): Observable<void> {
+    return this.catalogueApi.postApiCatalogueIdMenuStockComponentAdd(restaurantId, {
+      menuItemName,
+      stockComponent,
+    });
+  }
+
+  replaceStockComponentOfMenuItem(
+    restaurantId: string,
+    menuItemName: string,
+    stockComponentFrom: any,
+    stockComponentTo: any
+  ): Observable<void> {
+    return this.catalogueApi.postApiCatalogueIdMenuStockComponentReplace(restaurantId, {
+      menuItemName,
+      stockComponentFrom,
+      stockComponentTo,
+    });
+  }
+
+  removeStockComponentFromMenuItem(restaurantId: string, menuItemName: string, stockComponent: any): Observable<void> {
+    return this.catalogueApi.postApiCatalogueIdMenuStockComponentRemove(restaurantId, {
+      menuItemName,
+      stockComponent,
+    });
+  }
+
   moveMenuItem(restaurantId: string, menuItemName: string, currentPos: number, nextPos: number): Observable<void> {
     return this.catalogueApi.postApiCatalogueIdMenuMove(restaurantId, {
       menuItemName,
@@ -1738,6 +1765,9 @@ export class RestaurantService {
     const rawAllergens = rawItem?.allergens ?? rawItem?.Allergens;
     const allergens = parseAllergensMap(rawAllergens);
 
+    const rawComposition = rawItem?.composition ?? rawItem?.Composition;
+    const composition = Array.isArray(rawComposition) ? rawComposition : [];
+
     return {
       name,
       category,
@@ -1748,6 +1778,7 @@ export class RestaurantService {
       available: rawItem?.available ?? rawItem?.Available ?? true,
       allergens,
       translations,
+      composition,
       isExtra: false,
       fiveStarVotesCount,
       fourStarVotesCount,

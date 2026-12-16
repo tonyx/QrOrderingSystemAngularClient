@@ -15,6 +15,7 @@ export interface MenuItemModel {
   available: boolean;
   allergens?: Record<string, string>;
   translations?: Record<string, MenuItemTranslation>;
+  composition?: any[];
   isExtra?: boolean;
   vatDepartmentCode?: string | { Value?: string; value?: string; fields?: string[] } | null;
   fiveStarVotesCount?: number;
