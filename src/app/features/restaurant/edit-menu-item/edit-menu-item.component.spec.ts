@@ -234,6 +234,8 @@ describe('EditMenuItemComponent stock composition', () => {
   let mockRestaurantService: {
     getRestaurant: ReturnType<typeof vi.fn>;
     updateMenuItemPrice: ReturnType<typeof vi.fn>;
+    updateMenuItemPricePerVatDepartment: ReturnType<typeof vi.fn>;
+    unsetMenuItemPricePerVatDepartment: ReturnType<typeof vi.fn>;
     updateMenuItemTranslation: ReturnType<typeof vi.fn>;
     addStockComponentToMenuItem: ReturnType<typeof vi.fn>;
     replaceStockComponentOfMenuItem: ReturnType<typeof vi.fn>;
@@ -305,6 +307,8 @@ describe('EditMenuItemComponent stock composition', () => {
     mockRestaurantService = {
       getRestaurant: vi.fn().mockReturnValue(of(baseRestaurant)),
       updateMenuItemPrice: vi.fn().mockReturnValue(of(void 0)),
+      updateMenuItemPricePerVatDepartment: vi.fn().mockReturnValue(of(void 0)),
+      unsetMenuItemPricePerVatDepartment: vi.fn().mockReturnValue(of(void 0)),
       updateMenuItemTranslation: vi.fn().mockReturnValue(of(void 0)),
       addStockComponentToMenuItem: vi.fn().mockReturnValue(of(void 0)),
       replaceStockComponentOfMenuItem: vi.fn().mockReturnValue(of(void 0)),
@@ -442,5 +446,57 @@ describe('EditMenuItemComponent stock composition', () => {
       Case: 'Resolved',
       Fields: [{ Case: 'SpecificItem', Fields: [itemId] }, { Case: 'Specified', Fields: [100] }],
     });
+  });
+
+  it('adds, saves, and removes extra VAT department prices via RestaurantService', () => {
+    const restWithExtraPrices: RestaurantItem = {
+      ...baseRestaurant,
+      vatDepartmentCodeAndRates: [
+        { code: 'Rep1', rate: 10 },
+        { code: 'Rep2', rate: 4 },
+      ],
+      items: [
+        {
+          ...baseRestaurant.items![0],
+          pricesPerVatDepartments: { Rep1: 10, Rep2: 11.5 },
+        },
+      ],
+    };
+    mockRestaurantService.getRestaurant.mockReturnValue(of(restWithExtraPrices));
+
+    const fixture = TestBed.createComponent(EditMenuItemComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    expect(comp.extraDepartmentEntries()).toEqual([{ code: 'Rep2', price: 11.5 }]);
+    expect(comp.availableExtraDepartments()).toEqual(['Rep3', 'Rep4', 'Rep5']);
+    expect(comp.selectedNewDepartment()).toBe('Rep3');
+    expect(comp.formatDepartmentLabel('Rep2')).toBe('Rep2 (4%)');
+
+    comp.newDepartmentPrice.set(12.25);
+    comp.addDepartmentPrice();
+    expect(mockRestaurantService.updateMenuItemPricePerVatDepartment).toHaveBeenCalledWith(
+      restId,
+      'Pizze',
+      0,
+      'Rep3',
+      12.25
+    );
+
+    comp.updateExtraDepartmentPriceInput('Rep2', 13);
+    comp.saveDepartmentPrice('Rep2');
+    expect(mockRestaurantService.updateMenuItemPricePerVatDepartment).toHaveBeenCalledWith(
+      restId,
+      'Pizze',
+      0,
+      'Rep2',
+      13
+    );
+
+    comp.removeDepartmentPrice('Rep1');
+    expect(mockRestaurantService.unsetMenuItemPricePerVatDepartment).not.toHaveBeenCalled();
+
+    comp.removeDepartmentPrice('Rep2');
+    expect(mockRestaurantService.unsetMenuItemPricePerVatDepartment).toHaveBeenCalledWith(restId, 'Pizze', 0, 'Rep2');
   });
 });

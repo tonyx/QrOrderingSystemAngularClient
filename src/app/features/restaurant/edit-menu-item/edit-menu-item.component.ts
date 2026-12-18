@@ -11,6 +11,12 @@ import { MenuItemModel } from '../../../core/models/menu.models';
 import { StockInventory } from '../../../core/models/stock-inventory.models';
 import { MainLayoutComponent } from '../../../shared/components/main-layout/main-layout.component';
 import {
+  formatDepartmentLabel,
+  getAvailableExtraDepartments,
+  getExtraDepartmentEntries,
+  getMaxNumDepartmentsAndVatCode,
+} from '../../../core/utils/vat-department.utils';
+import {
   MenuItemStockComponentViewModel,
   ParsedEquivalenceClass,
   ParsedStockItem,
@@ -75,6 +81,25 @@ export class EditMenuItemComponent implements OnInit {
   // Price editing
   editedPrice = signal<number>(0);
   isSavingPrice = signal<boolean>(false);
+
+  // Additional VAT department prices
+  readonly maxNumDepartmentsAndVatCode = getMaxNumDepartmentsAndVatCode();
+  extraDepartmentPrices = signal<Record<string, number>>({});
+  savingDepartments = signal<Set<string>>(new Set<string>());
+  removingDepartments = signal<Set<string>>(new Set<string>());
+  selectedNewDepartment = signal<string>('');
+  newDepartmentPrice = signal<number | null>(null);
+  isAddingDepartmentPrice = signal<boolean>(false);
+
+  readonly extraDepartmentEntries = computed(() =>
+    getExtraDepartmentEntries(this.menuItem()?.pricesPerVatDepartments)
+  );
+  readonly availableExtraDepartments = computed(() =>
+    getAvailableExtraDepartments(
+      Object.keys(this.menuItem()?.pricesPerVatDepartments || {}),
+      this.maxNumDepartmentsAndVatCode
+    )
+  );
 
   // Multilingual translations
   translationRows = signal<TranslationRowModel[]>([]);
@@ -167,6 +192,20 @@ export class EditMenuItemComponent implements OnInit {
         if (match) {
           this.menuItem.set(match);
           this.editedPrice.set(match.price != null ? match.price : 0);
+
+          const deptPrices: Record<string, number> = {};
+          for (const entry of getExtraDepartmentEntries(match.pricesPerVatDepartments)) {
+            deptPrices[entry.code] = entry.price;
+          }
+          this.extraDepartmentPrices.set(deptPrices);
+          const available = this.availableExtraDepartments();
+          const currentSelected = this.selectedNewDepartment();
+          if (
+            !currentSelected ||
+            !available.some((d) => d.toLowerCase() === currentSelected.toLowerCase())
+          ) {
+            this.selectedNewDepartment.set(available[0] ?? '');
+          }
 
           const allLangs = new Set<string>(['en', 'it']);
           if (match.translations) {
@@ -276,6 +315,118 @@ export class EditMenuItemComponent implements OnInit {
           this.isSavingPrice.set(false);
           const errDetail = typeof err?.error === 'string' ? err.error : err?.message || 'Error';
           this.errorMessage.set(this.loc.translate('EditMenuItem_FailedToUpdatePrice', errDetail));
+        },
+      });
+  }
+
+  formatDepartmentLabel(depCode: string): string {
+    return formatDepartmentLabel(depCode, this.restaurant()?.vatDepartmentCodeAndRates);
+  }
+
+  updateExtraDepartmentPriceInput(depCode: string, value: unknown): void {
+    const parsed = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(parsed)) return;
+    this.extraDepartmentPrices.update((curr) => ({ ...curr, [depCode]: parsed }));
+  }
+
+  addDepartmentPrice(): void {
+    const item = this.menuItem();
+    const depCode = this.selectedNewDepartment().trim();
+    const price = this.newDepartmentPrice();
+    if (!item || !depCode || price == null) return;
+
+    if (price < 0) {
+      this.errorMessage.set(this.loc.translate('EditMenuItem_PriceMustBeGreaterThanZero'));
+      return;
+    }
+
+    this.isAddingDepartmentPrice.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.restaurantService
+      .updateMenuItemPricePerVatDepartment(this.restaurantId(), this.categoryName(), this.index(), depCode, price)
+      .subscribe({
+        next: () => {
+          this.isAddingDepartmentPrice.set(false);
+          this.newDepartmentPrice.set(null);
+          this.successMessage.set(this.loc.translate('EditMenuItem_DepartmentPriceSavedSuccessfully', depCode));
+          this.loadItem();
+        },
+        error: (err) => {
+          this.isAddingDepartmentPrice.set(false);
+          const errDetail = typeof err?.error === 'string' ? err.error : err?.message || 'Error';
+          this.errorMessage.set(errDetail);
+        },
+      });
+  }
+
+  saveDepartmentPrice(depCode: string): void {
+    const item = this.menuItem();
+    if (!item) return;
+
+    const price = this.extraDepartmentPrices()[depCode];
+    if (price == null || !Number.isFinite(price) || price < 0) {
+      this.errorMessage.set(this.loc.translate('EditMenuItem_PriceMustBeGreaterThanZero'));
+      return;
+    }
+
+    this.savingDepartments.update((s) => new Set(s).add(depCode));
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.restaurantService
+      .updateMenuItemPricePerVatDepartment(this.restaurantId(), this.categoryName(), this.index(), depCode, price)
+      .subscribe({
+        next: () => {
+          this.savingDepartments.update((s) => {
+            const next = new Set(s);
+            next.delete(depCode);
+            return next;
+          });
+          this.successMessage.set(this.loc.translate('EditMenuItem_DepartmentPriceSavedSuccessfully', depCode));
+          this.loadItem();
+        },
+        error: (err) => {
+          this.savingDepartments.update((s) => {
+            const next = new Set(s);
+            next.delete(depCode);
+            return next;
+          });
+          const errDetail = typeof err?.error === 'string' ? err.error : err?.message || 'Error';
+          this.errorMessage.set(errDetail);
+        },
+      });
+  }
+
+  removeDepartmentPrice(depCode: string): void {
+    const item = this.menuItem();
+    if (!item || depCode.trim().toLowerCase() === 'rep1') return;
+
+    this.removingDepartments.update((s) => new Set(s).add(depCode));
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.restaurantService
+      .unsetMenuItemPricePerVatDepartment(this.restaurantId(), this.categoryName(), this.index(), depCode)
+      .subscribe({
+        next: () => {
+          this.removingDepartments.update((s) => {
+            const next = new Set(s);
+            next.delete(depCode);
+            return next;
+          });
+          this.successMessage.set(this.loc.translate('EditMenuItem_DepartmentPriceRemovedSuccessfully', depCode));
+          this.loadItem();
+        },
+        error: (err) => {
+          this.removingDepartments.update((s) => {
+            const next = new Set(s);
+            next.delete(depCode);
+            return next;
+          });
+          const errDetail = typeof err?.error === 'string' ? err.error : err?.message || 'Error';
+          this.errorMessage.set(errDetail);
         },
       });
   }

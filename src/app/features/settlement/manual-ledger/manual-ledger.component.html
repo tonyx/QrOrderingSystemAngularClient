@@ -232,13 +232,14 @@
                         <div class="border rounded p-3 bg-light mb-3">
                           <div class="d-flex justify-content-between align-items-center mb-2">
                             <span class="fw-bold small text-dark"><i class="bi bi-card-list me-1"></i>Select from Catalogue</span>
-                            <button type="button" class="btn-close" (click)="toggleCataloguePicker()"></button>
+                            <button type="button" class="btn-close" (click)="closeCataloguePicker()"></button>
                           </div>
                           @if (isCatalogueLoading) {
                             <div class="text-muted small py-2"><span class="spinner-border spinner-border-sm me-1"></span>Loading menu catalogue...</div>
-                          } @else if (!menuItemsList || menuItemsList.length === 0) {
-                            <div class="text-muted small py-2">No menu catalogue items found for this restaurant.</div>
                           } @else {
+                            @if (!menuItemsList || menuItemsList.length === 0) {
+                              <div class="text-muted small py-2">No menu catalogue items found for this restaurant.</div>
+                            } @else {
                             <div class="row g-2 mb-2 align-items-center">
                               <div class="col-md-5 col-sm-12">
                                 <div class="input-group input-group-sm">
@@ -298,16 +299,198 @@
                               <div class="d-flex flex-wrap gap-2" style="max-height: 280px; overflow-y: auto;">
                                 @for (item of filteredCatalogueItems; track item.name) {
                                   @let itemCat = getItemCategory(item);
-                                  <button type="button" class="btn btn-sm btn-white border text-start shadow-sm" (click)="pickCatalogueItem(item)">
-                                    <span class="fw-semibold text-dark d-block">{{ item.name }}</span>
-                                    @if (itemCat) {
-                                      <span class="badge bg-secondary-subtle text-secondary me-1" style="font-size: 0.7rem;">{{ itemCat }}</span>
+                                  @let extraDeptPrices = getItemExtraDepartmentEntries(item);
+                                  @if (extraDeptPrices.length === 0) {
+                                    <button type="button" class="btn btn-sm btn-white border text-start shadow-sm" (click)="pickCatalogueItem(item)">
+                                      <span class="fw-semibold text-dark d-block">{{ item.name }}</span>
+                                      @if (itemCat) {
+                                        <span class="badge bg-secondary-subtle text-secondary me-1" style="font-size: 0.7rem;">{{ itemCat }}</span>
+                                      }
+                                      <span class="badge bg-primary-subtle text-primary me-1">EUR {{ (item.price ?? 0).toFixed(2) }}</span>
+                                      <span class="badge bg-secondary-subtle text-secondary">
+                                        {{ getItemVatCode(item) }}
+                                      </span>
+                                    </button>
+                                  } @else {
+                                    <div class="bg-white border rounded p-2 text-start shadow-sm d-flex flex-column gap-1">
+                                      <div class="d-flex align-items-center justify-content-between gap-2">
+                                        <button
+                                          type="button"
+                                          class="btn btn-link p-0 text-start fw-semibold text-dark text-decoration-none"
+                                          (click)="pickCatalogueItem(item, 'Rep1')"
+                                        >
+                                          {{ item.name }}
+                                        </button>
+                                        @if (itemCat) {
+                                          <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">{{ itemCat }}</span>
+                                        }
+                                      </div>
+                                      <div class="d-flex flex-wrap gap-1">
+                                        <button
+                                          type="button"
+                                          class="btn btn-sm btn-outline-primary py-0 px-2"
+                                          (click)="pickCatalogueItem(item, 'Rep1')"
+                                        >
+                                          Rep1 · EUR {{ (item.price ?? 0).toFixed(2) }}
+                                        </button>
+                                        @for (extraPrice of extraDeptPrices; track extraPrice.code) {
+                                          <button
+                                            type="button"
+                                            class="btn btn-sm btn-outline-info py-0 px-2 text-dark"
+                                            (click)="pickCatalogueItem(item, extraPrice.code)"
+                                          >
+                                            {{ extraPrice.code }} · EUR {{ extraPrice.price.toFixed(2) }}
+                                          </button>
+                                        }
+                                      </div>
+                                    </div>
+                                  }
+                                }
+                              </div>
+                            }
+                            }
+
+                            @if (extraCatalogueItems.length > 0) {
+                              <div class="mt-3 pt-3 border-top">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                  <label class="form-check-label fw-bold small text-dark mb-0" for="manualLedgerExtraSearchSwitch" style="cursor: pointer;">
+                                    <i class="bi bi-search me-1 text-info"></i>{{ 'Order_ExtraSearchSwitch' | loc }} (Extra Catalogue)
+                                  </label>
+                                  <div class="form-check form-switch m-0">
+                                    <input
+                                      class="form-check-input"
+                                      type="checkbox"
+                                      id="manualLedgerExtraSearchSwitch"
+                                      role="switch"
+                                      [ngModel]="isExtraSearchEnabled"
+                                      (ngModelChange)="onToggleExtraSearch($event)"
+                                      style="cursor: pointer;"
+                                    />
+                                  </div>
+                                </div>
+
+                                @if (isExtraSearchEnabled) {
+                                  <div class="mt-3">
+                                    <div class="mb-2">
+                                      <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                                        <input
+                                          type="text"
+                                          class="form-control"
+                                          [placeholder]="'Order_ExtraSearchPlaceholder' | loc"
+                                          list="manualLedgerExtraSearchSuggestions"
+                                          [(ngModel)]="extraSearchTerm"
+                                        />
+                                        @if (extraSearchTerm) {
+                                          <button class="btn btn-outline-secondary" type="button" (click)="extraSearchTerm = ''">
+                                            <i class="bi bi-x"></i>
+                                          </button>
+                                        }
+                                      </div>
+                                      <datalist id="manualLedgerExtraSearchSuggestions">
+                                        @for (suggestion of extraAutocompleteSuggestions; track suggestion) {
+                                          <option [value]="suggestion"></option>
+                                        }
+                                      </datalist>
+                                    </div>
+
+                                    @if (extraAvailableCategories.length > 0) {
+                                      <div class="mb-2">
+                                        <div class="small fw-semibold text-secondary mb-1">
+                                          <i class="bi bi-tags me-1"></i>{{ 'Order_ExtraCategoriesTitle' | loc }}:
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                          @for (cat of extraAvailableCategories; track cat) {
+                                            @let isExtraCatChecked = selectedExtraCategories.has(cat);
+                                            <label
+                                              class="btn btn-sm d-flex align-items-center gap-1"
+                                              [class.btn-primary]="isExtraCatChecked"
+                                              [class.text-white]="isExtraCatChecked"
+                                              [class.btn-outline-secondary]="!isExtraCatChecked"
+                                              [class.bg-white]="!isExtraCatChecked"
+                                              [class.text-dark]="!isExtraCatChecked"
+                                              style="cursor: pointer;"
+                                            >
+                                              <input
+                                                type="checkbox"
+                                                class="form-check-input m-0"
+                                                [checked]="isExtraCatChecked"
+                                                (change)="toggleExtraCategory(cat, !isExtraCatChecked)"
+                                                style="cursor: pointer;"
+                                              />
+                                              <span>{{ cat }}</span>
+                                            </label>
+                                          }
+                                        </div>
+                                      </div>
                                     }
-                                    <span class="badge bg-primary-subtle text-primary me-1">EUR {{ (item.price ?? 0).toFixed(2) }}</span>
-                                    <span class="badge bg-secondary-subtle text-secondary">
-                                      {{ getItemVatCode(item) }}
-                                    </span>
-                                  </button>
+
+                                    @if (selectedExtraCategories.size === 0 && !extraSearchTerm.trim()) {
+                                      <div class="text-muted small py-2">
+                                        <i class="bi bi-info-circle me-1"></i>{{ 'Order_ExtraSearchHint' | loc }}
+                                      </div>
+                                    } @else if (filteredExtraCatalogueItems.length === 0) {
+                                      <div class="text-muted small py-2">
+                                        <i class="bi bi-search me-1"></i>{{ 'Order_ExtraSearchNoResults' | loc }}
+                                      </div>
+                                    } @else {
+                                      <div class="d-flex flex-wrap gap-2 mt-2" style="max-height: 280px; overflow-y: auto;">
+                                        @for (item of filteredExtraCatalogueItems; track item.name) {
+                                          @let extraDeptPrices = getItemExtraDepartmentEntries(item);
+                                          @if (extraDeptPrices.length === 0) {
+                                            <button type="button" class="btn btn-sm btn-white border text-start shadow-sm" (click)="pickExtraCatalogueItem(item)">
+                                              <span class="fw-semibold text-dark d-block">{{ item.name }}</span>
+                                              @if (item.optCategory) {
+                                                <span class="badge bg-secondary-subtle text-secondary me-1" style="font-size: 0.7rem;">{{ item.optCategory }}</span>
+                                              }
+                                              @if (item.optOrdinaryPrice != null) {
+                                                <span class="badge bg-primary-subtle text-primary me-1">EUR {{ item.optOrdinaryPrice.toFixed(2) }}</span>
+                                              } @else {
+                                                <span class="badge bg-info-subtle text-info me-1">{{ 'Menu_CounterPrice' | loc }}</span>
+                                              }
+                                              <span class="badge bg-secondary-subtle text-secondary">Rep1</span>
+                                            </button>
+                                          } @else {
+                                            @let defaultClickDept = item.optOrdinaryPrice != null ? 'Rep1' : extraDeptPrices[0].code;
+                                            <div class="bg-white border rounded p-2 text-start shadow-sm d-flex flex-column gap-1">
+                                              <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <button
+                                                  type="button"
+                                                  class="btn btn-link p-0 text-start fw-semibold text-dark text-decoration-none"
+                                                  (click)="pickExtraCatalogueItem(item, defaultClickDept)"
+                                                >
+                                                  {{ item.name }}
+                                                </button>
+                                                @if (item.optCategory) {
+                                                  <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">{{ item.optCategory }}</span>
+                                                }
+                                              </div>
+                                              <div class="d-flex flex-wrap gap-1">
+                                                @if (item.optOrdinaryPrice != null) {
+                                                  <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-primary py-0 px-2"
+                                                    (click)="pickExtraCatalogueItem(item, 'Rep1')"
+                                                  >
+                                                    Rep1 · EUR {{ item.optOrdinaryPrice.toFixed(2) }}
+                                                  </button>
+                                                }
+                                                @for (extraPrice of extraDeptPrices; track extraPrice.code) {
+                                                  <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-info py-0 px-2 text-dark"
+                                                    (click)="pickExtraCatalogueItem(item, extraPrice.code)"
+                                                  >
+                                                    {{ extraPrice.code }} · EUR {{ extraPrice.price.toFixed(2) }}
+                                                  </button>
+                                                }
+                                              </div>
+                                            </div>
+                                          }
+                                        }
+                                      </div>
+                                    }
+                                  </div>
                                 }
                               </div>
                             }
@@ -343,7 +526,15 @@
                                 </div>
                               </div>
                               <div class="col-md-2 col-3">
-                                <input type="text" class="form-control form-control-sm" placeholder="Vat (e.g. Rep1)" [(ngModel)]="line.vatCode" />
+                                <select
+                                  class="form-select form-select-sm"
+                                  [ngModel]="line.vatCode"
+                                  (ngModelChange)="onDishLineVatCodeChanged(line, $event)"
+                                >
+                                  @for (depCode of getAvailableVatDepartmentsForLine(line); track depCode) {
+                                    <option [value]="depCode">{{ formatVatOptionLabel(line, depCode) }}</option>
+                                  }
+                                </select>
                               </div>
                               <div class="col-md-1 col-1 text-end">
                                 <button type="button" class="btn btn-outline-danger btn-sm p-1" (click)="removeDishLine(line)">

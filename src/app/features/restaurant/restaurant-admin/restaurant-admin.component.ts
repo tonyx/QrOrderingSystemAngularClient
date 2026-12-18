@@ -9,6 +9,7 @@ import { AssistantService } from '../../../core/services/assistant.service';
 import { RestaurantItem, SelfOrderingMode, SasResponse } from '../../../core/models/restaurant.models';
 import { MenuItemModel } from '../../../core/models/menu.models';
 import { MainLayoutComponent } from '../../../shared/components/main-layout/main-layout.component';
+import { getAvailableExtraDepartments, getMaxNumDepartmentsAndVatCode } from '../../../core/utils/vat-department.utils';
 
 export interface AdminCategoryGroup {
   categoryName: string;
@@ -86,6 +87,14 @@ export class RestaurantAdminComponent implements OnInit, OnDestroy {
   // Inputs
   newTipHintInput: number | null = null;
   newSeatingFeeInput: number | null = null;
+  // VAT Department Codes & Rates state
+  readonly maxNumDepartmentsAndVatCode = getMaxNumDepartmentsAndVatCode();
+  availableExtraVatDepartments = computed(() => {
+    const rest = this.restaurant();
+    if (!rest) return [];
+    const existingCodes = (rest.vatDepartmentCodeAndRates || []).map((v) => v.code);
+    return getAvailableExtraDepartments(existingCodes, this.maxNumDepartmentsAndVatCode);
+  });
   newVatCodeInput = '';
   newVatRateInput: number | null = null;
 
@@ -315,6 +324,7 @@ export class RestaurantAdminComponent implements OnInit, OnDestroy {
     this.restaurantService.getRestaurant(id).subscribe({
       next: (data) => {
         this.restaurant.set(data);
+        this.syncSelectedVatCode();
         if (!isSilent) {
           this.newSeatingFeeInput = data.seatingFee ?? 0;
           this.loading.set(false);
@@ -584,6 +594,16 @@ export class RestaurantAdminComponent implements OnInit, OnDestroy {
   }
 
   // --- 5. VAT Department Codes & Rates Actions ---
+  private syncSelectedVatCode(): void {
+    const available = this.availableExtraVatDepartments();
+    if (
+      !this.newVatCodeInput.trim() ||
+      !available.some((c) => c.toLowerCase() === this.newVatCodeInput.trim().toLowerCase())
+    ) {
+      this.newVatCodeInput = available[0] ?? '';
+    }
+  }
+
   addVatDepartment(): void {
     const rest = this.restaurant();
     if (!rest || this.isUpdatingVat() || !this.newVatCodeInput.trim() || this.newVatRateInput == null) return;

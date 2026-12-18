@@ -13,13 +13,21 @@ import {
   ManualLedgerDishItem,
   ManualLedgerPaymentMethodType,
 } from '../../../core/models/manual-ledger.models';
-import { MenuItemModel } from '../../../core/models/menu.models';
+import { ExtraCatalogueItemDto, MenuItemModel } from '../../../core/models/menu.models';
+import { VatDepartmentCodeAndRate } from '../../../core/models/restaurant.models';
+import {
+  getExtraDepartmentEntries,
+  getOrdinaryPriceFromVatMap,
+  parseDepartmentOrder,
+  parsePricesPerVatDepartments,
+} from '../../../core/utils/vat-department.utils';
 
 export interface DishLineModel {
   dishName: string;
   quantity: number;
   unitPrice: number;
   vatCode: string;
+  pricesByDepartment?: Record<string, number> | null;
 }
 
 export interface EntryWrapper {
@@ -94,6 +102,11 @@ export class ManualLedgerComponent implements OnInit {
   readonly NO_CATEGORY_KEY = '__NO_CATEGORY__';
   availableCatalogueCategories: string[] = [];
   selectedCatalogueCategories = new Set<string>();
+  restaurantVatDepartments: VatDepartmentCodeAndRate[] = [];
+  extraCatalogueItems: ExtraCatalogueItemDto[] = [];
+  isExtraSearchEnabled = false;
+  extraSearchTerm = '';
+  selectedExtraCategories = new Set<string>();
 
   // Filtering & Pagination
   filterPaymentMethod = 'All';
@@ -222,6 +235,7 @@ export class ManualLedgerComponent implements OnInit {
           this.newStartDate = this.formatDate(nextStart);
           this.newEndDate = this.formatDate(nextEnd);
         }
+        this.loadRestaurantVatDepartments();
       },
       error: (err) => {
         this.isLoading.set(false);
@@ -428,15 +442,40 @@ export class ManualLedgerComponent implements OnInit {
   }
 
   // Catalogue & Dish Lines
+  closeCataloguePicker(): void {
+    this.showCataloguePicker = false;
+    this.catalogueFilterText = '';
+    this.isExtraSearchEnabled = false;
+    this.extraSearchTerm = '';
+    this.selectedExtraCategories.clear();
+  }
+
   toggleCataloguePicker(): void {
-    this.showCataloguePicker = !this.showCataloguePicker;
-    if (!this.showCataloguePicker) {
-      this.catalogueFilterText = '';
-    } else if (this.menuItemsList === null) {
-      this.loadCatalogueItems();
-    } else if (this.availableCatalogueCategories.length === 0 && this.menuItemsList.length > 0) {
-      this.populateCatalogueCategories();
+    if (this.showCataloguePicker) {
+      this.closeCataloguePicker();
+    } else {
+      this.showCataloguePicker = true;
+      if (this.menuItemsList === null) {
+        this.loadCatalogueItems();
+      } else if (this.availableCatalogueCategories.length === 0 && this.menuItemsList.length > 0) {
+        this.populateCatalogueCategories();
+      }
     }
+  }
+
+  loadRestaurantVatDepartments(): void {
+    const restId = this.getTargetRestaurantId();
+    if (!restId) return;
+    this.restaurantService.getRestaurant(restId).subscribe({
+      next: (rest) => {
+        if (rest?.vatDepartmentCodeAndRates) {
+          this.restaurantVatDepartments = rest.vatDepartmentCodeAndRates;
+        }
+      },
+      error: () => {
+        // Ignore VAT department fetch errors so ledger loading is not disrupted
+      },
+    });
   }
 
   loadCatalogueItems(): void {
@@ -446,17 +485,75 @@ export class ManualLedgerComponent implements OnInit {
     this.isCatalogueLoading = true;
     this.restaurantService.getRestaurant(restId).subscribe({
       next: (rest) => {
-        this.isCatalogueLoading = false;
+        if (rest?.vatDepartmentCodeAndRates) {
+          this.restaurantVatDepartments = rest.vatDepartmentCodeAndRates;
+        }
         if (rest && rest.items) {
           this.menuItemsList = rest.items;
           this.populateCatalogueCategories();
         } else {
           this.menuItemsList = [];
         }
+
+        if (rest?.extraCatalogueSetting && !rest.extraCatalogueSetting.isUnavailable) {
+          this.restaurantService.getExtraCatalogue(restId).subscribe({
+            next: (rawExtra) => {
+              const rawItems =
+                rawExtra?.extraCatalogueMenuItems ??
+                rawExtra?.ExtraCatalogueMenuItems ??
+                [];
+              this.extraCatalogueItems = Array.isArray(rawItems)
+                ? rawItems
+                    .map((rawItem: any): ExtraCatalogueItemDto => {
+                      const pricesPerVatDepartments = parsePricesPerVatDepartments(
+                        rawItem?.pricesPerVatDepartments ?? rawItem?.PricesPerVatDepartments
+                      );
+                      const rawOrd = rawItem?.optOrdinaryPrice ?? rawItem?.OptOrdinaryPrice;
+                      let optOrdinaryPrice: number | null = null;
+                      if (typeof rawOrd === 'number') {
+                        optOrdinaryPrice = rawOrd;
+                      } else if (rawOrd && typeof rawOrd === 'object') {
+                        const v = rawOrd.fields?.[0] ?? rawOrd.value ?? rawOrd.Value;
+                        if (typeof v === 'number') optOrdinaryPrice = v;
+                      }
+                      if (optOrdinaryPrice === null) {
+                        optOrdinaryPrice = getOrdinaryPriceFromVatMap(pricesPerVatDepartments);
+                      }
+
+                      const rawCat = rawItem?.optCategory ?? rawItem?.OptCategory;
+                      let optCategory: string | null = null;
+                      if (typeof rawCat === 'string') optCategory = rawCat;
+                      else if (rawCat && typeof rawCat === 'object') {
+                        optCategory = rawCat.fields?.[0] ?? rawCat.value ?? rawCat.Value ?? null;
+                      }
+
+                      return {
+                        name: rawItem?.name ?? rawItem?.Name ?? '',
+                        optCategory,
+                        optDescription: null,
+                        optOrdinaryPrice,
+                        available: rawItem?.available ?? rawItem?.Available ?? true,
+                        pricesPerVatDepartments,
+                      };
+                    })
+                    .filter((i: ExtraCatalogueItemDto) => i.available && Boolean(i.name))
+                : [];
+              this.isCatalogueLoading = false;
+            },
+            error: () => {
+              this.extraCatalogueItems = [];
+              this.isCatalogueLoading = false;
+            },
+          });
+        } else {
+          this.extraCatalogueItems = [];
+          this.isCatalogueLoading = false;
+        }
       },
       error: () => {
         this.isCatalogueLoading = false;
         this.menuItemsList = [];
+        this.extraCatalogueItems = [];
       },
     });
   }
@@ -538,17 +635,186 @@ export class ManualLedgerComponent implements OnInit {
     });
   }
 
-  pickCatalogueItem(item: MenuItemModel): void {
-    const vatCode = this.getItemVatCode(item);
+  private findDepartmentPrice(
+    pricesByDept: Record<string, number> | null | undefined,
+    depCode: string
+  ): number | null {
+    if (!pricesByDept || !depCode) return null;
+    const target = depCode.trim().toLowerCase();
+    for (const [k, v] of Object.entries(pricesByDept)) {
+      if (k.trim().toLowerCase() === target && typeof v === 'number' && Number.isFinite(v)) {
+        return v;
+      }
+    }
+    return null;
+  }
+
+  getItemExtraDepartmentEntries(item: { pricesPerVatDepartments?: Record<string, number> }): Array<{ code: string; price: number }> {
+    return getExtraDepartmentEntries(item.pricesPerVatDepartments);
+  }
+
+  pickCatalogueItem(item: MenuItemModel, preferredVatCode?: string): void {
+    const pricesByDept: Record<string, number> = { ...(item.pricesPerVatDepartments || {}) };
+    if (typeof item.price === 'number' && this.findDepartmentPrice(pricesByDept, 'Rep1') === null) {
+      pricesByDept['Rep1'] = item.price;
+    }
+
+    const selectedVatCode = preferredVatCode?.trim() || 'Rep1';
+    const deptPrice = this.findDepartmentPrice(pricesByDept, selectedVatCode);
+    const selectedPrice = deptPrice !== null ? deptPrice : typeof item.price === 'number' ? item.price : 0.0;
 
     this.dishLines.push({
       dishName: item.name,
       quantity: 1,
-      unitPrice: typeof item.price === 'number' ? item.price : 0.0,
-      vatCode: vatCode || 'Rep1',
+      unitPrice: selectedPrice,
+      vatCode: selectedVatCode,
+      pricesByDepartment: Object.keys(pricesByDept).length > 0 ? pricesByDept : null,
     });
 
     this.recalculateEntryAmount();
+  }
+
+  onToggleExtraSearch(enabled: boolean): void {
+    this.isExtraSearchEnabled = enabled;
+    if (!enabled) {
+      this.extraSearchTerm = '';
+      this.selectedExtraCategories.clear();
+    }
+  }
+
+  toggleExtraCategory(category: string, checked: boolean): void {
+    if (checked) {
+      this.selectedExtraCategories.add(category);
+    } else {
+      this.selectedExtraCategories.delete(category);
+    }
+  }
+
+  get extraAvailableCategories(): string[] {
+    const cats = new Set<string>();
+    for (const item of this.extraCatalogueItems) {
+      if (item.optCategory && item.optCategory.trim()) {
+        cats.add(item.optCategory.trim());
+      }
+    }
+    return Array.from(cats).sort((a, b) => a.localeCompare(b));
+  }
+
+  get extraAutocompleteSuggestions(): string[] {
+    const query = this.extraSearchTerm.trim().toLowerCase();
+    if (!query) return [];
+    const seen = new Set<string>();
+    const results: string[] = [];
+    for (const item of this.extraCatalogueItems) {
+      if (item.name.toLowerCase().includes(query) && !seen.has(item.name.toLowerCase())) {
+        seen.add(item.name.toLowerCase());
+        results.push(item.name);
+        if (results.length >= 10) break;
+      }
+    }
+    return results;
+  }
+
+  get filteredExtraCatalogueItems(): ExtraCatalogueItemDto[] {
+    if (!this.isExtraSearchEnabled) return [];
+    const query = this.extraSearchTerm.trim().toLowerCase();
+    const hasCatFilter = this.selectedExtraCategories.size > 0;
+    if (!query && !hasCatFilter) return [];
+
+    return this.extraCatalogueItems.filter((item) => {
+      if (hasCatFilter) {
+        const cat = (item.optCategory || '').trim();
+        if (!cat || !this.selectedExtraCategories.has(cat)) return false;
+      }
+      if (query && !item.name.toLowerCase().includes(query)) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  pickExtraCatalogueItem(item: ExtraCatalogueItemDto, preferredVatCode?: string): void {
+    const pricesByDept: Record<string, number> = { ...(item.pricesPerVatDepartments || {}) };
+    if (typeof item.optOrdinaryPrice === 'number' && this.findDepartmentPrice(pricesByDept, 'Rep1') === null) {
+      pricesByDept['Rep1'] = item.optOrdinaryPrice;
+    }
+
+    const rep1Exists = this.findDepartmentPrice(pricesByDept, 'Rep1') !== null;
+    const firstSortedKey = Object.keys(pricesByDept).sort(
+      (a, b) => parseDepartmentOrder(a) - parseDepartmentOrder(b)
+    )[0];
+    const defaultVatCode = rep1Exists ? 'Rep1' : firstSortedKey || 'Rep1';
+    const selectedVatCode = preferredVatCode?.trim() || defaultVatCode;
+    const deptPrice = this.findDepartmentPrice(pricesByDept, selectedVatCode);
+    const selectedPrice =
+      deptPrice !== null ? deptPrice : typeof item.optOrdinaryPrice === 'number' ? item.optOrdinaryPrice : 0.0;
+
+    this.dishLines.push({
+      dishName: item.name,
+      quantity: 1,
+      unitPrice: selectedPrice,
+      vatCode: selectedVatCode,
+      pricesByDepartment: Object.keys(pricesByDept).length > 0 ? pricesByDept : null,
+    });
+
+    this.recalculateEntryAmount();
+  }
+
+  getAvailableVatDepartmentsForLine(line: DishLineModel): string[] {
+    const byLower = new Map<string, string>();
+    const addCode = (code: string | null | undefined) => {
+      const trimmed = (code || '').trim();
+      if (trimmed && !byLower.has(trimmed.toLowerCase())) {
+        byLower.set(trimmed.toLowerCase(), trimmed);
+      }
+    };
+
+    if (this.restaurantVatDepartments.length > 0) {
+      for (const v of this.restaurantVatDepartments) {
+        addCode(v.code);
+      }
+    } else {
+      addCode('Rep1');
+    }
+
+    if (line.pricesByDepartment) {
+      for (const key of Object.keys(line.pricesByDepartment)) {
+        addCode(key);
+      }
+    }
+
+    addCode(line.vatCode);
+
+    return Array.from(byLower.values()).sort((a, b) => {
+      const aIsRep1 = a.toLowerCase() === 'rep1' ? 0 : 1;
+      const bIsRep1 = b.toLowerCase() === 'rep1' ? 0 : 1;
+      if (aIsRep1 !== bIsRep1) return aIsRep1 - bIsRep1;
+      const orderDiff = parseDepartmentOrder(a) - parseDepartmentOrder(b);
+      if (orderDiff !== 0) return orderDiff;
+      return a.localeCompare(b, undefined, { sensitivity: 'base' });
+    });
+  }
+
+  formatVatOptionLabel(line: DishLineModel, depCode: string): string {
+    const configured = this.restaurantVatDepartments.find(
+      (v) => v.code.trim().toLowerCase() === depCode.trim().toLowerCase()
+    );
+    let label = configured ? `${depCode} (${configured.rate}%)` : depCode;
+    const price = this.findDepartmentPrice(line.pricesByDepartment, depCode);
+    if (price !== null) {
+      label = `${label} — €${price.toFixed(2)}`;
+    }
+    return label;
+  }
+
+  onDishLineVatCodeChanged(line: DishLineModel, newCode: string): void {
+    if (!newCode || !newCode.trim()) return;
+    line.vatCode = newCode.trim();
+    const deptPrice = this.findDepartmentPrice(line.pricesByDepartment, line.vatCode);
+    if (deptPrice !== null) {
+      line.unitPrice = deptPrice;
+      this.recalculateEntryAmount();
+    }
   }
 
   addDishLine(): void {

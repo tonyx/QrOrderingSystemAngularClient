@@ -495,6 +495,9 @@
                         <span class="fw-bold text-dark fs-6">{{ expItem.name }}</span>
                         @if (expItem.optCategory) { <span class="badge bg-light text-dark border">{{ expItem.optCategory }}</span> }
                         @if (expItem.optOrdinaryPrice != null) { <span class="badge bg-success-subtle text-success border">{{ expItem.optOrdinaryPrice | number: '1.2-2' }} €</span> }
+                        @for (extraPrice of getExtraDepartmentEntries(expItem); track extraPrice.code) {
+                          <span class="badge bg-secondary-subtle text-secondary border">{{ extraPrice.code }}: {{ extraPrice.price | number: '1.2-2' }} €</span>
+                        }
                         @if (expItem.available) {
                           <span class="badge bg-success-subtle text-success border border-success">{{ 'ExtraCat_StatusAvailable' | loc }}</span>
                         } @else {
@@ -541,6 +544,138 @@
                                 </span>
                               }
                             }
+                          </div>
+                        }
+                      </div>
+
+                      @let extraDeptEntries = getExtraDepartmentEntries(expItem);
+                      @let availableExtraDepts = getAvailableExtraDepartments(expItem);
+                      @let isAddingForThisItem = addingDeptItems().has(expItem.name);
+                      <div class="p-2 mb-3 bg-light rounded border small">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                          <span class="text-muted fw-semibold">
+                            <i class="bi bi-tags me-1 text-primary"></i>{{ 'EditMenuItem_AdditionalVatPricesLabel' | loc }}
+                          </span>
+                        </div>
+
+                        @if (extraDeptEntries.length === 0) {
+                          <div class="text-muted fst-italic py-1 mb-2">{{ 'EditMenuItem_NoAdditionalDepartmentPrices' | loc }}</div>
+                        } @else {
+                          <div class="table-responsive mb-2">
+                            <table class="table table-sm table-bordered align-middle mb-0 bg-white">
+                              <thead class="table-light">
+                                <tr>
+                                  <th style="width: 30%;">{{ 'EditMenuItem_DepartmentCol' | loc }}</th>
+                                  <th style="width: 35%;">{{ 'EditMenuItem_PriceLabel' | loc }}</th>
+                                  <th style="width: 35%;">{{ 'EditMenuItem_ColActions' | loc }}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for (entry of extraDeptEntries; track entry.code) {
+                                  @let deptKey = getItemDeptKey(expItem.name, entry.code);
+                                  @let isDeptSaving = savingItemDepts().has(deptKey);
+                                  @let isDeptRemoving = removingItemDepts().has(deptKey);
+                                  @let isDeptBusy = isDeptSaving || isDeptRemoving;
+                                  <tr>
+                                    <td>
+                                      <span class="badge bg-secondary-subtle text-secondary border border-secondary">
+                                        {{ formatDepartmentLabel(entry.code) }}
+                                      </span>
+                                    </td>
+                                    <td>
+                                      <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        class="form-control form-control-sm"
+                                        [ngModel]="getEditedExtraDeptPrice(expItem.name, entry.code, entry.price)"
+                                        (ngModelChange)="onExtraDeptPriceChanged(expItem.name, entry.code, $event)"
+                                        [disabled]="isDeptBusy"
+                                      />
+                                    </td>
+                                    <td>
+                                      <div class="d-flex align-items-center gap-2">
+                                        <button
+                                          type="button"
+                                          class="btn btn-primary btn-sm py-0 px-2"
+                                          (click)="saveExtraItemDepartmentPrice(expItem.name, entry.code, entry.price)"
+                                          [disabled]="isDeptBusy"
+                                        >
+                                          @if (isDeptSaving) {
+                                            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                            <span>{{ 'EditMenuItem_BtnSaving' | loc }}</span>
+                                          } @else {
+                                            <span>{{ 'EditMenuItem_BtnSave' | loc }}</span>
+                                          }
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="btn btn-outline-danger btn-sm py-0 px-2"
+                                          (click)="removeExtraItemDepartmentPrice(expItem.name, entry.code)"
+                                          [disabled]="isDeptBusy"
+                                        >
+                                          @if (isDeptRemoving) {
+                                            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                          } @else {
+                                            <i class="bi bi-trash me-1"></i>
+                                          }
+                                          <span>{{ 'EditMenuItem_BtnRemoveDepartmentPrice' | loc }}</span>
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        }
+
+                        @if (availableExtraDepts.length > 0) {
+                          <div class="row g-2 align-items-center" style="max-width: 520px;">
+                            <div class="col-12 col-sm-4">
+                              <select
+                                class="form-select form-select-sm"
+                                [ngModel]="getSelectedNewDepartment(expItem.name, availableExtraDepts)"
+                                (ngModelChange)="onSelectedNewDepartmentChanged(expItem.name, $event)"
+                                [disabled]="isAddingForThisItem"
+                              >
+                                @for (dep of availableExtraDepts; track dep) {
+                                  <option [value]="dep">{{ formatDepartmentLabel(dep) }}</option>
+                                }
+                              </select>
+                            </div>
+                            <div class="col-12 col-sm-4">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                class="form-control form-control-sm"
+                                [placeholder]="'EditMenuItem_EnterPricePlaceholder' | loc"
+                                [ngModel]="getNewDepartmentPriceValue(expItem.name)"
+                                (ngModelChange)="onNewDepartmentPriceChanged(expItem.name, $event)"
+                                [disabled]="isAddingForThisItem"
+                              />
+                            </div>
+                            <div class="col-12 col-sm-4">
+                              <button
+                                type="button"
+                                class="btn btn-outline-primary btn-sm w-100"
+                                (click)="addExtraItemDepartmentPrice(expItem.name, availableExtraDepts)"
+                                [disabled]="isAddingForThisItem || !getSelectedNewDepartment(expItem.name, availableExtraDepts) || getNewDepartmentPriceValue(expItem.name) == null"
+                              >
+                                @if (isAddingForThisItem) {
+                                  <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                                  <span>{{ 'EditMenuItem_BtnSaving' | loc }}</span>
+                                } @else {
+                                  <i class="bi bi-plus-circle me-1"></i>
+                                  <span>{{ 'EditMenuItem_BtnAddDepartmentPrice' | loc }}</span>
+                                }
+                              </button>
+                            </div>
+                          </div>
+                        } @else {
+                          <div class="text-muted small">
+                            {{ 'EditMenuItem_AllDepartmentsAssigned' | loc: maxNumDepartmentsAndVatCode }}
                           </div>
                         }
                       </div>

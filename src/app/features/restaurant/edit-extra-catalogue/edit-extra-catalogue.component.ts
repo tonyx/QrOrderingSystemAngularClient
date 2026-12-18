@@ -9,6 +9,14 @@ import { RestaurantService, parseTranslationsMap, parseAllergensMap } from '../.
 import { RestaurantItem } from '../../../core/models/restaurant.models';
 import { ExtraCatalogueDetailsDto, ExtraCatalogueItemDetailDto, ExtraCatalogueItemDto, MenuItemTranslation } from '../../../core/models/menu.models';
 import { MainLayoutComponent } from '../../../shared/components/main-layout/main-layout.component';
+import {
+  formatDepartmentLabel as formatVatDepartmentLabel,
+  getAvailableExtraDepartments as getAvailableExtraVatDepartments,
+  getExtraDepartmentEntries as getExtraVatDepartmentEntries,
+  getMaxNumDepartmentsAndVatCode,
+  getOrdinaryPriceFromVatMap,
+  parsePricesPerVatDepartments,
+} from '../../../core/utils/vat-department.utils';
 
 export interface SuggestedItemPreviewModel {
   item: any;
@@ -285,7 +293,9 @@ export class EditExtraCatalogueComponent implements OnInit {
         translations: parseTranslationsMap(rawItem.translations ?? rawItem.Translations) as any,
         allergens: parseAllergensMap(rawItem.allergens ?? rawItem.Allergens) as any,
         composition: rawItem.composition || rawItem.Composition || [],
-        pricesPerVatDepartments: rawItem.pricesPerVatDepartments || rawItem.PricesPerVatDepartments || {},
+        pricesPerVatDepartments: parsePricesPerVatDepartments(
+          rawItem.pricesPerVatDepartments ?? rawItem.PricesPerVatDepartments
+        ),
       };
       return {
         extraCatalogueMenuItem: item,
@@ -405,12 +415,6 @@ export class EditExtraCatalogueComponent implements OnInit {
   private parseOrdinaryPrice(rawItem: any): number | null {
     const opt = this.parseOpt(rawItem.optOrdinaryPrice ?? rawItem.OptOrdinaryPrice);
     if (typeof opt === 'number') return opt;
-    const pv = rawItem.pricesPerVatDepartments ?? rawItem.PricesPerVatDepartments;
-    if (Array.isArray(pv) && pv.length) {
-      const e = pv[0];
-      const v = Array.isArray(e) ? e[1] : (e?.value ?? e?.Value);
-      if (typeof v === 'number') return v;
-    }
     if (rawItem.optOrdinaryPrice !== undefined && rawItem.optOrdinaryPrice !== null) {
       if (typeof rawItem.optOrdinaryPrice === 'number') return rawItem.optOrdinaryPrice;
       if (rawItem.optOrdinaryPrice.value !== undefined) return rawItem.optOrdinaryPrice.value;
@@ -419,12 +423,10 @@ export class EditExtraCatalogueComponent implements OnInit {
       if (typeof rawItem.OptOrdinaryPrice === 'number') return rawItem.OptOrdinaryPrice;
       if (rawItem.OptOrdinaryPrice.value !== undefined) return rawItem.OptOrdinaryPrice.value;
     }
-    const prices = rawItem.pricesPerVatDepartments || rawItem.PricesPerVatDepartments;
-    if (prices) {
-      const val = prices['Rep1'] ?? prices['rep1'] ?? Object.values(prices)[0];
-      if (typeof val === 'number') return val;
-    }
-    return null;
+    const prices = parsePricesPerVatDepartments(
+      rawItem.pricesPerVatDepartments ?? rawItem.PricesPerVatDepartments
+    );
+    return getOrdinaryPriceFromVatMap(prices);
   }
 
   // --- AI Actions ---
@@ -1059,6 +1061,197 @@ export class EditExtraCatalogueComponent implements OnInit {
         error: (err) => {
           this.isUpdatingMultipleCategory.set(false);
           this.errorMessage.set(err?.error?.message || err?.message || 'Failed to update category.');
+        },
+      });
+  }
+
+  // --- Additional VAT Department Prices ---
+  readonly maxNumDepartmentsAndVatCode = getMaxNumDepartmentsAndVatCode();
+  editedExtraDeptPrices = signal<Record<string, number>>({});
+  selectedNewDeptByItem = signal<Record<string, string>>({});
+  newDeptPriceByItem = signal<Record<string, number | null>>({});
+  addingDeptItems = signal<Set<string>>(new Set<string>());
+  savingItemDepts = signal<Set<string>>(new Set<string>());
+  removingItemDepts = signal<Set<string>>(new Set<string>());
+
+  getItemDeptKey(itemName: string, depCode: string): string {
+    return `${itemName}||${depCode}`;
+  }
+
+  getExtraDepartmentEntries(item: ExtraCatalogueItemDto): Array<{ code: string; price: number }> {
+    return getExtraVatDepartmentEntries(item.pricesPerVatDepartments);
+  }
+
+  getAvailableExtraDepartments(item: ExtraCatalogueItemDto): string[] {
+    return getAvailableExtraVatDepartments(
+      Object.keys(item.pricesPerVatDepartments || {}),
+      this.maxNumDepartmentsAndVatCode
+    );
+  }
+
+  formatDepartmentLabel(depCode: string): string {
+    return formatVatDepartmentLabel(depCode, this.restaurant()?.vatDepartmentCodeAndRates);
+  }
+
+  getEditedExtraDeptPrice(itemName: string, depCode: string, currentValue: number): number {
+    const val = this.editedExtraDeptPrices()[this.getItemDeptKey(itemName, depCode)];
+    return val !== undefined ? val : currentValue;
+  }
+
+  onExtraDeptPriceChanged(itemName: string, depCode: string, value: unknown): void {
+    const parsed = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(parsed)) return;
+    const key = this.getItemDeptKey(itemName, depCode);
+    this.editedExtraDeptPrices.update((m) => ({ ...m, [key]: parsed }));
+  }
+
+  getSelectedNewDepartment(itemName: string, availableDepts: string[]): string {
+    const existing = this.selectedNewDeptByItem()[itemName];
+    if (existing && availableDepts.some((d) => d.toLowerCase() === existing.toLowerCase())) {
+      return existing;
+    }
+    return availableDepts[0] ?? '';
+  }
+
+  onSelectedNewDepartmentChanged(itemName: string, depCode: string): void {
+    this.selectedNewDeptByItem.update((m) => ({ ...m, [itemName]: depCode || '' }));
+  }
+
+  getNewDepartmentPriceValue(itemName: string): number | null {
+    const val = this.newDeptPriceByItem()[itemName];
+    return val !== undefined ? val : null;
+  }
+
+  onNewDepartmentPriceChanged(itemName: string, value: unknown): void {
+    if (value === null || value === undefined || value === '') {
+      this.newDeptPriceByItem.update((m) => ({ ...m, [itemName]: null }));
+      return;
+    }
+    const parsed = typeof value === 'number' ? value : Number(value);
+    if (Number.isFinite(parsed)) {
+      this.newDeptPriceByItem.update((m) => ({ ...m, [itemName]: parsed }));
+    }
+  }
+
+  addExtraItemDepartmentPrice(itemName: string, availableDepts: string[]): void {
+    const depCode = this.getSelectedNewDepartment(itemName, availableDepts);
+    const price = this.getNewDepartmentPriceValue(itemName);
+    if (!depCode || price == null) return;
+
+    if (price < 0) {
+      this.errorMessage.set(this.loc.translate('EditMenuItem_PriceMustBeGreaterThanZero'));
+      return;
+    }
+
+    this.addingDeptItems.update((s) => new Set(s).add(itemName));
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.restaurantService
+      .setExtraCatalogueItemPricePerVatDepartment(this.restaurantId(), itemName, price, depCode)
+      .subscribe({
+        next: () => {
+          this.addingDeptItems.update((s) => {
+            const next = new Set(s);
+            next.delete(itemName);
+            return next;
+          });
+          this.newDeptPriceByItem.update((m) => {
+            const next = { ...m };
+            delete next[itemName];
+            return next;
+          });
+          this.selectedNewDeptByItem.update((m) => {
+            const next = { ...m };
+            delete next[itemName];
+            return next;
+          });
+          this.successMessage.set(this.loc.translate('EditMenuItem_DepartmentPriceSavedSuccessfully', depCode));
+          this.loadCatalogue(false);
+        },
+        error: (err) => {
+          this.addingDeptItems.update((s) => {
+            const next = new Set(s);
+            next.delete(itemName);
+            return next;
+          });
+          this.errorMessage.set(err?.error?.message || err?.message || 'Failed to save department price.');
+        },
+      });
+  }
+
+  saveExtraItemDepartmentPrice(itemName: string, depCode: string, fallbackPrice: number): void {
+    const price = this.getEditedExtraDeptPrice(itemName, depCode, fallbackPrice);
+    if (price < 0 || !Number.isFinite(price)) {
+      this.errorMessage.set(this.loc.translate('EditMenuItem_PriceMustBeGreaterThanZero'));
+      return;
+    }
+
+    const deptKey = this.getItemDeptKey(itemName, depCode);
+    this.savingItemDepts.update((s) => new Set(s).add(deptKey));
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.restaurantService
+      .setExtraCatalogueItemPricePerVatDepartment(this.restaurantId(), itemName, price, depCode)
+      .subscribe({
+        next: () => {
+          this.savingItemDepts.update((s) => {
+            const next = new Set(s);
+            next.delete(deptKey);
+            return next;
+          });
+          this.editedExtraDeptPrices.update((m) => {
+            const next = { ...m };
+            delete next[deptKey];
+            return next;
+          });
+          this.successMessage.set(this.loc.translate('EditMenuItem_DepartmentPriceSavedSuccessfully', depCode));
+          this.loadCatalogue(false);
+        },
+        error: (err) => {
+          this.savingItemDepts.update((s) => {
+            const next = new Set(s);
+            next.delete(deptKey);
+            return next;
+          });
+          this.errorMessage.set(err?.error?.message || err?.message || 'Failed to save department price.');
+        },
+      });
+  }
+
+  removeExtraItemDepartmentPrice(itemName: string, depCode: string): void {
+    if (depCode.trim().toLowerCase() === 'rep1') return;
+
+    const deptKey = this.getItemDeptKey(itemName, depCode);
+    this.removingItemDepts.update((s) => new Set(s).add(deptKey));
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.restaurantService
+      .unsetExtraCatalogueItemPricePerVatDepartment(this.restaurantId(), itemName, depCode)
+      .subscribe({
+        next: () => {
+          this.removingItemDepts.update((s) => {
+            const next = new Set(s);
+            next.delete(deptKey);
+            return next;
+          });
+          this.editedExtraDeptPrices.update((m) => {
+            const next = { ...m };
+            delete next[deptKey];
+            return next;
+          });
+          this.successMessage.set(this.loc.translate('EditMenuItem_DepartmentPriceRemovedSuccessfully', depCode));
+          this.loadCatalogue(false);
+        },
+        error: (err) => {
+          this.removingItemDepts.update((s) => {
+            const next = new Set(s);
+            next.delete(deptKey);
+            return next;
+          });
+          this.errorMessage.set(err?.error?.message || err?.message || 'Failed to remove department price.');
         },
       });
   }

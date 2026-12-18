@@ -5,5 +5,6 @@ export const environment = {
   oauthBackendOrigin: 'https://localhost:7113',
   accessKey: '',
   defaultRestaurantId: '',
+  maxNumDepartmentsAndVatCode: 5,
 };
 

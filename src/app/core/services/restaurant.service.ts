@@ -30,6 +30,7 @@ import {
   FiscalMetadataModel,
 } from '../models/restaurant.models';
 import { PublicRestaurantDetails, MenuItemModel, MenuItemTranslation } from '../models/menu.models';
+import { getOrdinaryPriceFromVatMap, parsePricesPerVatDepartments } from '../utils/vat-department.utils';
 
 export function parseTranslationsMap(rawTrans: any): Record<string, MenuItemTranslation> {
   const translations: Record<string, MenuItemTranslation> = {};
@@ -321,6 +322,29 @@ export class RestaurantService {
     return this.catalogueApi.postApiCatalogueIdExtraCatalogueItemsUnsetOrdinaryPrice(restaurantId, menuItemName);
   }
 
+  setExtraCatalogueItemPricePerVatDepartment(
+    restaurantId: string,
+    menuItemName: string,
+    price: number,
+    vatDepartmentCode: string
+  ): Observable<void> {
+    return this.http.post<void>(
+      `${this.baseUrl}/api/Catalogue/${restaurantId}/extra-catalogue/items/set-price-per-vat`,
+      { menuItemName, price, vatDepartmentCode }
+    );
+  }
+
+  unsetExtraCatalogueItemPricePerVatDepartment(
+    restaurantId: string,
+    menuItemName: string,
+    vatDepartmentCode: string
+  ): Observable<void> {
+    return this.http.post<void>(
+      `${this.baseUrl}/api/Catalogue/${restaurantId}/extra-catalogue/items/unset-price-per-vat`,
+      { menuItemName, vatDepartmentCode }
+    );
+  }
+
   removeExtraCatalogueItem(restaurantId: string, menuItemName: string): Observable<void> {
     return this.catalogueApi.postApiCatalogueIdExtraCatalogueItemsRemove(restaurantId, menuItemName);
   }
@@ -485,6 +509,40 @@ export class RestaurantService {
       index,
       newPrice,
     });
+  }
+
+  updateMenuItemPricePerVatDepartment(
+    restaurantId: string,
+    optCategory: string | null,
+    index: number,
+    vatDepartmentCode: string,
+    newPrice: number
+  ): Observable<void> {
+    return this.http.post<void>(
+      `${this.baseUrl}/api/Catalogue/${restaurantId}/menu/price/update-per-vat`,
+      {
+        optCategory: optCategory || null,
+        index,
+        vatDepartmentCode,
+        newPrice,
+      }
+    );
+  }
+
+  unsetMenuItemPricePerVatDepartment(
+    restaurantId: string,
+    optCategory: string | null,
+    index: number,
+    vatDepartmentCode: string
+  ): Observable<void> {
+    return this.http.post<void>(
+      `${this.baseUrl}/api/Catalogue/${restaurantId}/menu/price/unset-per-vat`,
+      {
+        optCategory: optCategory || null,
+        index,
+        vatDepartmentCode,
+      }
+    );
   }
 
   updateMenuItemTranslation(
@@ -1709,21 +1767,22 @@ export class RestaurantService {
       if (parts[0]) category = parts[0].replace(/[\(\)"]/g, '').trim() || category;
     }
 
-    // Price
-    let price: number | null = null;
+    // Price & PricesPerVatDepartments
     const rawPrices = rawItem?.pricesPerVatDepartments ?? rawItem?.PricesPerVatDepartments;
-    if (rawPrices && typeof rawPrices === 'object') {
-      const vals = Object.values(rawPrices);
-      if (vals.length > 0 && typeof vals[0] === 'number') {
-        price = vals[0] as number;
-      }
-    }
+    const pricesPerVatDepartments = parsePricesPerVatDepartments(rawPrices);
+    let price: number | null = getOrdinaryPriceFromVatMap(pricesPerVatDepartments);
     if (price === null) {
       const p = rawItem?.price ?? rawItem?.Price;
       if (typeof p === 'number') {
         price = p;
       } else if (p && typeof p === 'object') {
         price = p.fields?.[0] ?? p.value ?? null;
+      }
+    }
+    if (price === null) {
+      const vals = Object.values(pricesPerVatDepartments);
+      if (vals.length > 0 && typeof vals[0] === 'number') {
+        price = vals[0];
       }
     }
 
@@ -1780,6 +1839,7 @@ export class RestaurantService {
       translations,
       composition,
       isExtra: false,
+      pricesPerVatDepartments,
       fiveStarVotesCount,
       fourStarVotesCount,
       threeStarVotesCount,

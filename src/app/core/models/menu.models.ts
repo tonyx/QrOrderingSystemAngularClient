@@ -18,6 +18,7 @@ export interface MenuItemModel {
   composition?: any[];
   isExtra?: boolean;
   vatDepartmentCode?: string | { Value?: string; value?: string; fields?: string[] } | null;
+  pricesPerVatDepartments?: Record<string, number>;
   fiveStarVotesCount?: number;
   fourStarVotesCount?: number;
   threeStarVotesCount?: number;

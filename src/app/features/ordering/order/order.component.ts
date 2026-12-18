@@ -7,6 +7,7 @@ import { LocalizationService } from '../../../core/services/localization.service
 import { LocPipe } from '../../../core/pipes/loc.pipe';
 import { CultureSelectorComponent } from '../../../shared/components/culture-selector/culture-selector.component';
 import { PublicRestaurantDetails, MenuItemModel } from '../../../core/models/menu.models';
+import { getOrdinaryPriceFromVatMap, parsePricesPerVatDepartments } from '../../../core/utils/vat-department.utils';
 import { TableModel, TableSessionModel, OrderItemModel, AggregatedOrderItem, Coordinates, DeviceCoordinatesResult } from '../../../core/models/restaurant.models';
 
 declare const window: any;
@@ -265,20 +266,21 @@ export class OrderComponent implements OnInit, OnDestroy {
       }
 
       // Price
-      let price: number | null = null;
       const rawPrices = rawItem?.pricesPerVatDepartments ?? rawItem?.PricesPerVatDepartments;
-      if (rawPrices && typeof rawPrices === 'object') {
-        const vals = Object.values(rawPrices);
-        if (vals.length > 0 && typeof vals[0] === 'number') {
-          price = vals[0] as number;
-        }
-      }
+      const parsedPrices = parsePricesPerVatDepartments(rawPrices);
+      let price: number | null = getOrdinaryPriceFromVatMap(parsedPrices);
       if (price === null) {
         const ord = rawItem?.optOrdinaryPrice ?? rawItem?.OptOrdinaryPrice ?? rawItem?.price ?? rawItem?.Price;
         if (typeof ord === 'number') {
           price = ord;
         } else if (ord && typeof ord === 'object') {
           price = ord.fields?.[0] ?? ord.value ?? null;
+        }
+      }
+      if (price === null) {
+        const vals = Object.values(parsedPrices);
+        if (vals.length > 0 && typeof vals[0] === 'number') {
+          price = vals[0];
         }
       }
 
@@ -619,15 +621,18 @@ export class OrderComponent implements OnInit, OnDestroy {
         const foundExtra = rawItems.find((i: any) => (i?.name ?? i?.Name ?? '').toLowerCase() === itemName.toLowerCase());
         if (foundExtra) {
           const rawPrices = foundExtra.pricesPerVatDepartments ?? foundExtra.PricesPerVatDepartments;
-          if (rawPrices && typeof rawPrices === 'object') {
-            const vals = Object.values(rawPrices);
-            if (vals.length > 0 && typeof vals[0] === 'number') {
-              return vals[0] as number;
-            }
+          const parsedPrices = parsePricesPerVatDepartments(rawPrices);
+          const rep1Price = getOrdinaryPriceFromVatMap(parsedPrices);
+          if (rep1Price !== null) {
+            return rep1Price;
           }
           const ord = foundExtra.optOrdinaryPrice ?? foundExtra.OptOrdinaryPrice;
           if (typeof ord === 'number') return ord;
           if (ord && typeof ord === 'object') return ord.fields?.[0] ?? ord.value ?? 0;
+          const vals = Object.values(parsedPrices);
+          if (vals.length > 0 && typeof vals[0] === 'number') {
+            return vals[0];
+          }
         }
       }
     }

@@ -1134,46 +1134,54 @@
           }
         </div>
 
-        <div class="row g-2 align-items-center" style="max-width: 500px;">
-          <div class="col-12 col-sm-5">
-            <input
-              type="text"
-              class="form-control"
-              placeholder="e.g. Rep2"
-              [(ngModel)]="newVatCodeInput"
-              [disabled]="isUpdatingVat()"
-            />
-          </div>
-          <div class="col-12 col-sm-4">
-            <div class="input-group">
-              <input
-                type="number"
-                class="form-control"
-                [placeholder]="'RestAdmin_VatRatePlaceholder' | loc"
-                [(ngModel)]="newVatRateInput"
-                min="0"
-                max="99"
+        @if (availableExtraVatDepartments().length > 0) {
+          <div class="row g-2 align-items-center" style="max-width: 500px;">
+            <div class="col-12 col-sm-5">
+              <select
+                class="form-select"
+                [(ngModel)]="newVatCodeInput"
                 [disabled]="isUpdatingVat()"
-              />
-              <span class="input-group-text">%</span>
+              >
+                @for (dep of availableExtraVatDepartments(); track dep) {
+                  <option [value]="dep">{{ dep }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-12 col-sm-4">
+              <div class="input-group">
+                <input
+                  type="number"
+                  class="form-control"
+                  [placeholder]="'RestAdmin_VatRatePlaceholder' | loc"
+                  [(ngModel)]="newVatRateInput"
+                  min="0"
+                  max="99"
+                  [disabled]="isUpdatingVat()"
+                />
+                <span class="input-group-text">%</span>
+              </div>
+            </div>
+            <div class="col-12 col-sm-3">
+              <button
+                class="btn btn-primary w-100"
+                type="button"
+                (click)="addVatDepartment()"
+                [disabled]="isUpdatingVat() || !newVatCodeInput || newVatRateInput == null"
+              >
+                @if (isUpdatingVat()) {
+                  <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                } @else {
+                  <i class="bi bi-plus-lg me-1"></i>
+                }
+                {{ 'RestAdmin_VatAddBtn' | loc }}
+              </button>
             </div>
           </div>
-          <div class="col-12 col-sm-3">
-            <button
-              class="btn btn-primary w-100"
-              type="button"
-              (click)="addVatDepartment()"
-              [disabled]="isUpdatingVat() || !newVatCodeInput || newVatRateInput == null"
-            >
-              @if (isUpdatingVat()) {
-                <span class="spinner-border spinner-border-sm me-1" role="status"></span>
-              } @else {
-                <i class="bi bi-plus-lg me-1"></i>
-              }
-              Add
-            </button>
-          </div>
-        </div>
+        } @else {
+          <p class="text-muted small mb-0">
+            {{ 'RestAdmin_VatAllDepartmentsConfigured' | loc: maxNumDepartmentsAndVatCode }}
+          </p>
+        }
       </div>
     </div>
   }
